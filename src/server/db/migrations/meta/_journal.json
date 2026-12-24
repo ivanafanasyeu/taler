@@ -8,6 +8,20 @@
       "when": 1798124724531,
       "tag": "0000_login",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798128895859,
+      "tag": "0001_finances",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798128896499,
+      "tag": "0002_first_rates",
+      "breakpoints": true
     }
   ]
 }

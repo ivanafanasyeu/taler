@@ -10,4 +10,5 @@ export default createApp({
   db: openDatabase(client),
   origin: env.APP_ORIGIN,
   setupCodeHash: env.SETUP_CODE_HASH,
+  fetch,
 })

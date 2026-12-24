@@ -27,11 +27,11 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | --- | --- | --- |
 | Only the server can reach the database. Its token is a server environment variable, never one that is built into the web app | A01, A02 | Planned |
 | Production, previews and tests use separate databases and tokens | A02 | Planned |
-| Every query is parameterised. No SQL is built from strings | A05 | Planned |
-| Input is checked against a schema on the server before it reaches a query | A05 | Planned |
+| Every query is parameterised. No SQL is built from strings | A05 | In place |
+| Input is checked against a schema on the server before it reaches a query | A05 | In place |
 | Session tokens and the setup code are stored only as hashes | A04 | In place |
 | All traffic to the database is encrypted | A04 | In place |
-| Exporting data requires a valid session, and the file is not kept on the server | A01 | Planned |
+| Exporting data requires a valid session, and the file is not kept on the server | A01 | In place |
 
 ## Login and sessions
 
@@ -71,7 +71,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | When a check fails or crashes, the request is refused | A10 | In place |
 | Error responses never include stack traces, SQL or stored data | A10 | In place |
 | Failed logins, new passkeys and ended sessions are logged | A09 | In place |
-| Amounts, names, tokens and request bodies are never logged | A09 | Planned |
+| Amounts, names, tokens and request bodies are never logged | A09 | In place |
 
 ## If a secret leaks
 

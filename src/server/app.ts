@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { errorStatus, routes, type ApiError, type RouteResponse } from '../shared/api.ts'
+import { financeRoutes } from './finances.ts'
 import { requireOwnOrigin, requireSession } from './guards.ts'
 import { Refusal, type AppConfig } from './http.ts'
 import { loginRoutes } from './login.ts'
@@ -41,6 +42,7 @@ export function createApp(config: AppConfig) {
     return c.json({ ok: true } satisfies RouteResponse<'health'>)
   })
   app.route('/', loginRoutes(config))
+  app.route('/', financeRoutes(config))
 
   return app
 }

@@ -1,12 +1,13 @@
 import type { Context } from 'hono'
 import type { z } from 'zod'
 import type { Database } from './db/database.ts'
-import type { ApiError, ErrorCode } from '../shared/api.ts'
+import { paramSchemas, type ApiError, type ErrorCode } from '../shared/api.ts'
 
 export interface AppConfig {
   db: Database
   origin: string
   setupCodeHash: string | undefined
+  fetch: typeof fetch
 }
 
 export class Refusal extends Error {
@@ -29,6 +30,12 @@ export async function readBody<Schema extends z.ZodType>(c: Context, schema: Sch
     'invalid',
     Object.fromEntries(result.error.issues.map((issue) => [issue.path.join('.'), issue.message])),
   )
+}
+
+export function readParam(c: Context, name: keyof typeof paramSchemas) {
+  const result = paramSchemas[name].safeParse(c.req.param(name))
+  if (!result.success) throw new Refusal('not_found')
+  return result.data
 }
 
 type SecurityEvent =
