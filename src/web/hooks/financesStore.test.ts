@@ -15,8 +15,9 @@ async function setUp() {
       ...memory,
       updatePlannedItem: async (id, body) => {
         const works = await new Promise<boolean>((resolve) => answers.push(resolve))
+        const item = await memory.updatePlannedItem(id, body)
         if (!works) throw new ApiFailure('offline')
-        return memory.updatePlannedItem(id, body)
+        return item
       },
     },
     loaded,
@@ -54,7 +55,7 @@ test('a switch acts at once, and goes back with a message when saving fails', as
   expect(store.getView().failedSwitches).toHaveLength(1)
 })
 
-test('quick clicks end in the last chosen state, also when a request fails', async () => {
+test('quick clicks end in the last chosen state, also when an answer is lost', async () => {
   for (const firstWorks of [true, false]) {
     const { store, answers, answerNext, ids, shown, saved } = await setUp()
     const [id = ''] = ids

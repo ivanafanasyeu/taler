@@ -13,6 +13,7 @@ export function EditItemButton({
     <Button
       size="compact-md"
       variant="subtle"
+      flex="none"
       aria-label={`Edit ${item.name}`}
       onClick={() => onEdit(item)}
     >
