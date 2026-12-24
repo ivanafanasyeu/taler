@@ -32,6 +32,11 @@ const sort = (finances: Finances): Finances => ({
   ),
 })
 
+const withEntry = <T extends { id: Id }>(list: T[], entry: T) => [
+  ...list.filter(({ id }) => id !== entry.id),
+  entry,
+]
+
 /** The server clears a deleted category from its items without sending them again. */
 const dropMissingCategories = (finances: Finances): Finances => {
   const known = new Set(finances.categories.map(({ id }) => id))
@@ -80,18 +85,20 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
   let isBehind = false
 
-  /** An item can use an account or category that another device has just added. */
-  const addUnknown = ({ accounts, balances, categories }: Finances) => {
-    const isNew = <T extends { id: Id }>(known: T[]) => {
-      const ids = new Set(known.map(({ id }) => id))
-      return ({ id }: T) => !ids.has(id)
-    }
-    const newAccounts = accounts.filter(isNew(saved.accounts))
-    const newIds = new Set(newAccounts.map(({ id }) => id))
+  /** Another device can have moved the item to an account or category this page does not know. */
+  const addWhatItUses = (item: PlannedItem, latest: Finances) => {
+    const accountIds = [item.fromAccountId, item.toAccountId].filter(
+      (id) => id !== null && !saved.accounts.some((account) => account.id === id),
+    )
+    const isMissing = ({ id }: Category) =>
+      id === item.categoryId && !saved.categories.some((category) => category.id === id)
     update({
-      accounts: [...saved.accounts, ...newAccounts],
-      balances: [...saved.balances, ...balances.filter(({ accountId }) => newIds.has(accountId))],
-      categories: [...saved.categories, ...categories.filter(isNew(saved.categories))],
+      accounts: [...saved.accounts, ...latest.accounts.filter(({ id }) => accountIds.includes(id))],
+      balances: [
+        ...saved.balances,
+        ...latest.balances.filter(({ accountId }) => accountIds.includes(accountId)),
+      ],
+      categories: [...saved.categories, ...latest.categories.filter(isMissing)],
     })
   }
 
@@ -107,7 +114,6 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       }
       update(latest)
     } else {
-      addUnknown(latest)
       isBehind = true
       catchUp()
     }
@@ -162,10 +168,11 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       if (!item || enabled === undefined || (item.enabled === enabled && !unsure)) return
       try {
         // Another device may have changed the item, and an update replaces all of it.
-        const { plannedItems } = await load()
-        const latest = plannedItems.find((other) => other.id === id)
-        if (!latest) throw new ApiFailure('not_found')
-        await sendItem({ ...latest, enabled })
+        const latest = await load()
+        const latestItem = latest.plannedItems.find((other) => other.id === id)
+        if (!latestItem) throw new ApiFailure('not_found')
+        addWhatItUses(latestItem, latest)
+        await sendItem({ ...latestItem, enabled })
         unsure = false
       } catch {
         if (wanted.get(id) === enabled) {
@@ -206,7 +213,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
     createItem: async (input: PlannedItemInput) => {
       const item = await write(() => api.createPlannedItem(input))
-      update({ plannedItems: [...saved.plannedItems, item] })
+      update({ plannedItems: withEntry(saved.plannedItems, item) })
     },
     /** Changes everything except the switch, which only `switchItem` changes. */
     updateItem: (id: Id, input: PlannedItemInput) =>
@@ -222,7 +229,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
     createCategory: async (body: RouteBody<'createCategory'>) => {
       const category = await write(() => api.createCategory(body))
-      update({ categories: [...saved.categories, category] })
+      update({ categories: withEntry(saved.categories, category) })
     },
     updateCategory: async (id: Id, { name, icon, color }: Omit<Category, 'id' | 'kind'>) => {
       const category = await write(() => api.updateCategory(id, { name, icon, color }))
@@ -238,8 +245,11 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     createAccount: async (body: RouteBody<'createAccount'>) => {
       const account = await write(() => api.createAccount(body))
       update({
-        accounts: [...saved.accounts, account],
-        balances: [...saved.balances, { accountId: account.id, ...body.balance }],
+        accounts: withEntry(saved.accounts, account),
+        balances: [
+          ...saved.balances.filter(({ accountId }) => accountId !== account.id),
+          { accountId: account.id, ...body.balance },
+        ],
       })
     },
     renameAccount: async (id: Id, name: string) => {
