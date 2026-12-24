@@ -1,4 +1,8 @@
 import { serve } from '@hono/node-server'
-import { app } from './app.ts'
+import { createClient } from '@libsql/client'
+import { createApp } from './app.ts'
+import { localDatabaseSchema } from './env.ts'
 
-serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 8791 })
+const { DATABASE_URL: url } = localDatabaseSchema.parse(process.env)
+
+serve({ fetch: createApp(createClient({ url })).fetch, hostname: '127.0.0.1', port: 8791 })
