@@ -230,7 +230,6 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
   return {
     getView: () => view,
-    refresh: () => void refresh(),
     subscribe: (listener: () => void) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)

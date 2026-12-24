@@ -68,10 +68,12 @@ test('a switch acts at once, and goes back with a message when saving fails', as
   expect(store.getView().failedSwitches).toHaveLength(1)
 
   await answerNext('lost')
-  store.refresh()
-  await settle()
-  expect(shown(first)).toBe(false)
-  expect(store.getView().failedSwitches).toHaveLength(1)
+  expect(store.getView().failedSwitches).toHaveLength(2)
+
+  store.switchItem(second, false)
+  await answerNext('saved')
+  expect([shown(first), shown(second)]).toEqual([false, false])
+  expect(store.getView().failedSwitches).toEqual([])
 })
 
 test('an account leaves the total at once, keeps a new name, and comes back when saving fails', async () => {
