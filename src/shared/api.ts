@@ -46,7 +46,7 @@ export const routes = {
     response: z.strictObject({ ok: z.literal(true) }),
   },
 
-  /** `setup` until the first passkey exists, then `out` or `in`. */
+  /** `setup` while the server has a setup code that was never used, otherwise `out` or `in`. */
   getSession: {
     method: 'GET',
     path: '/api/session',
@@ -61,7 +61,10 @@ export const routes = {
     body: z.strictObject({ setupCode: setupCodeSchema }),
     response: webAuthnOptionsSchema,
   },
-  /** Saves the first passkey and starts a session. Refused with 409 once a passkey exists. */
+  /**
+   * Saves a passkey, deletes all older passkeys and sessions, and starts a session. Refused with
+   * 403 for a wrong setup code and 409 for a used one.
+   */
   setup: {
     method: 'POST',
     path: '/api/setup',
