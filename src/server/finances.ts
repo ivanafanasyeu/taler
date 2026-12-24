@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq, exists, inArray, notExists, or, sql } from 'drizzle-orm'
+import { and, countDistinct, eq, exists, inArray, notExists, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { routes, type RouteResponse } from '../shared/api.ts'
 import type { Finances, Id, PlannedItem, PlannedItemInput } from '../shared/model.ts'
 import type { Database } from './db/database.ts'
-import { accounts, balances, plannedItems, rates } from './db/schema.ts'
+import { accounts, balances, categories, plannedItems, rates } from './db/schema.ts'
 import { readBody, readParam, Refusal, type AppConfig } from './http.ts'
 import { refreshRates } from './rates.ts'
 
@@ -29,15 +29,17 @@ const accountIdsOf = (item: PlannedItemInput) =>
   [item.fromAccountId, item.toAccountId].filter((id) => id !== null)
 
 async function readFinances(db: Database) {
-  const [accountRows, balanceRows, itemRows, rateRows] = await db.batch([
+  const [accountRows, balanceRows, categoryRows, itemRows, rateRows] = await db.batch([
     db.select().from(accounts).orderBy(accounts.name, accounts.id),
     db.select().from(balances).orderBy(balances.accountId, balances.date),
+    db.select().from(categories).orderBy(categories.kind, categories.name, categories.id),
     db.select().from(plannedItems).orderBy(plannedItems.date, plannedItems.name, plannedItems.id),
     db.select().from(rates).orderBy(rates.currency),
   ])
   const describe = (currentRates: RateRow[]): Finances => ({
     accounts: accountRows,
     balances: balanceRows,
+    categories: categoryRows,
     plannedItems: itemRows.map(fromRow),
     rates: currentRates.map(describeRate),
   })
@@ -53,20 +55,59 @@ export function financeRoutes(config: AppConfig) {
   const accountExists = (id: Id) =>
     exists(db.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, id)))
 
-  async function missingAccounts(item: PlannedItemInput) {
-    const found = await db
-      .select({ id: accounts.id })
+  const isAllowed = (item: PlannedItemInput) => {
+    const ids = accountIdsOf(item)
+    const currencies = db
+      .select({ count: countDistinct(accounts.currency) })
       .from(accounts)
-      .where(inArray(accounts.id, accountIdsOf(item)))
-    const known = new Set(found.map(({ id }) => id))
-    const fields = (['fromAccountId', 'toAccountId'] as const).filter((field) => {
-      const id = item[field]
-      return id !== null && !known.has(id)
-    })
-    return new Refusal(
-      'invalid',
-      Object.fromEntries(fields.map((field) => [field, 'This account does not exist'])),
+      .where(inArray(accounts.id, ids))
+    return and(
+      ...ids.map(accountExists),
+      ids.length === 2 ? sql`${currencies} = ${item.toAmount === null ? 1 : 2}` : undefined,
+      item.categoryId !== null && item.kind !== 'transfer'
+        ? exists(
+            db
+              .select({ id: categories.id })
+              .from(categories)
+              .where(and(eq(categories.id, item.categoryId), eq(categories.kind, item.kind))),
+          )
+        : undefined,
     )
+  }
+
+  async function explainRefusal(item: PlannedItemInput) {
+    const [accountRows, categoryRows] = await db.batch([
+      db
+        .select()
+        .from(accounts)
+        .where(inArray(accounts.id, accountIdsOf(item))),
+      db
+        .select()
+        .from(categories)
+        .where(eq(categories.id, item.categoryId ?? '')),
+    ])
+    const fields: Record<string, string> = {}
+    for (const field of ['fromAccountId', 'toAccountId'] as const) {
+      const id = item[field]
+      if (id !== null && !accountRows.some((account) => account.id === id)) {
+        fields[field] = 'This account does not exist'
+      }
+    }
+    if (accountRows.length === 2) {
+      const areDifferent = accountRows[0]?.currency !== accountRows[1]?.currency
+      if (areDifferent && item.toAmount === null) fields.toAmount = 'Enter the amount that arrives'
+      if (!areDifferent && item.toAmount !== null) {
+        fields.toAmount = 'Both accounts have the same currency'
+      }
+    }
+    if (item.categoryId !== null) {
+      const [category] = categoryRows
+      if (!category) fields.categoryId = 'This category does not exist'
+      else if (category.kind !== item.kind) {
+        fields.categoryId = `This category is not for ${item.kind === 'income' ? 'income' : 'expenses'}`
+      }
+    }
+    return new Refusal('invalid', fields)
   }
 
   app.get(routes.getFinances.path, async (c) => {
@@ -78,7 +119,7 @@ export function financeRoutes(config: AppConfig) {
   app.get(routes.exportData.path, async (c) => {
     const { rateRows, describe } = await readFinances(db)
     return c.json({
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       ...describe(rateRows),
     } satisfies RouteResponse<'exportData'>)
@@ -156,24 +197,54 @@ export function financeRoutes(config: AppConfig) {
     return c.body(null, 204)
   })
 
+  app.post(routes.createCategory.path, async (c) => {
+    const category = { id: randomUUID(), ...(await readBody(c, routes.createCategory.body)) }
+    await db.insert(categories).values(category)
+    return c.json(category satisfies RouteResponse<'createCategory'>)
+  })
+
+  app.put(routes.updateCategory.path, async (c) => {
+    const id = readParam(c, 'id')
+    const changes = await readBody(c, routes.updateCategory.body)
+    const [category] = await db
+      .update(categories)
+      .set(changes)
+      .where(eq(categories.id, id))
+      .returning()
+    if (!category) throw new Refusal('not_found')
+    return c.json(category satisfies RouteResponse<'updateCategory'>)
+  })
+
+  app.delete(routes.deleteCategory.path, async (c) => {
+    const id = readParam(c, 'id')
+    const [, deleted] = await db.batch([
+      db.update(plannedItems).set({ categoryId: null }).where(eq(plannedItems.categoryId, id)),
+      db.delete(categories).where(eq(categories.id, id)).returning(),
+    ])
+    if (deleted.length === 0) throw new Refusal('not_found')
+    return c.body(null, 204)
+  })
+
   app.post(routes.createPlannedItem.path, async (c) => {
     const input = await readBody(c, routes.createPlannedItem.body)
     const item = { id: randomUUID(), ...input }
     const row = toRow(item)
     const value = <Key extends keyof PlannedItemRow>(key: Key) =>
       sql<PlannedItemRow[Key]>`${sql.param(row[key], plannedItems[key])}`.as(key)
-    const [first = '', ...others] = accountIdsOf(input)
+    const [first = ''] = accountIdsOf(input)
     const added = await db
       .insert(plannedItems)
       .select(
         db
           .select({
             id: value('id'),
+            kind: value('kind'),
             name: value('name'),
             amount: value('amount'),
-            currency: value('currency'),
             fromAccountId: value('fromAccountId'),
             toAccountId: value('toAccountId'),
+            toAmount: value('toAmount'),
+            categoryId: value('categoryId'),
             date: value('date'),
             repeatUnit: value('repeatUnit'),
             repeatEvery: value('repeatEvery'),
@@ -181,10 +252,10 @@ export function financeRoutes(config: AppConfig) {
             enabled: value('enabled'),
           })
           .from(accounts)
-          .where(and(eq(accounts.id, first), ...others.map(accountExists))),
+          .where(and(eq(accounts.id, first), isAllowed(input))),
       )
       .returning()
-    if (added.length === 0) throw await missingAccounts(input)
+    if (added.length === 0) throw await explainRefusal(input)
     return c.json(item satisfies RouteResponse<'createPlannedItem'>)
   })
 
@@ -196,11 +267,11 @@ export function financeRoutes(config: AppConfig) {
     const updated = await db
       .update(plannedItems)
       .set(toRow(item))
-      .where(and(isThisOne, ...accountIdsOf(input).map(accountExists)))
+      .where(and(isThisOne, isAllowed(input)))
       .returning()
     if (updated.length === 0) {
       if ((await db.$count(plannedItems, isThisOne)) === 0) throw new Refusal('not_found')
-      throw await missingAccounts(input)
+      throw await explainRefusal(input)
     }
     return c.json(item satisfies RouteResponse<'updatePlannedItem'>)
   })

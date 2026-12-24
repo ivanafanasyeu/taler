@@ -22,6 +22,13 @@
       "when": 1798128896499,
       "tag": "0002_first_rates",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798134912938,
+      "tag": "0003_categories",
+      "breakpoints": true
     }
   ]
 }
