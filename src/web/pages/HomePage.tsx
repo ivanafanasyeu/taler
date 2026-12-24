@@ -1,29 +1,26 @@
-import { Button, Container, Group, Stack, Text, Title } from '@mantine/core'
+import { Box, Button, Container, Group, Stack, Title } from '@mantine/core'
 import { useState } from 'react'
+import { serverApi } from '../api/serverApi.ts'
+import { FinancesPage } from './FinancesPage.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 
 export function HomePage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [page, setPage] = useState<'home' | 'settings'>('home')
+  const isHome = page === 'home'
   return (
-    <Container size="sm" py="xl">
-      <Stack>
+    <Container component="main" size={isHome ? 'lg' : 'sm'} py="xl">
+      <Stack gap="lg">
         <Group justify="space-between">
           <Title order={1}>taler</Title>
-          {page === 'home' ? (
-            <Button variant="subtle" onClick={() => setPage('settings')}>
-              Settings
-            </Button>
-          ) : (
-            <Button variant="subtle" onClick={() => setPage('home')}>
-              Back
-            </Button>
-          )}
+          <Button variant="subtle" onClick={() => setPage(isHome ? 'settings' : 'home')}>
+            {isHome ? 'Settings' : 'Back'}
+          </Button>
         </Group>
-        {page === 'home' ? (
-          <Text c="dimmed">Nothing here yet.</Text>
-        ) : (
-          <SettingsPage onLoggedOut={onLoggedOut} />
-        )}
+        {/* Stays mounted, so a switch that is still being saved can report a failure. */}
+        <Box display={isHome ? undefined : 'none'}>
+          <FinancesPage api={serverApi} />
+        </Box>
+        {!isHome && <SettingsPage onLoggedOut={onLoggedOut} />}
       </Stack>
     </Container>
   )

@@ -1,5 +1,6 @@
 import type { RouteBody } from '../../shared/api.ts'
 import type { Finances, Id, IsoDate, PlannedItem, PlannedItemInput } from '../../shared/model.ts'
+import { ApiFailure } from '../api/client.ts'
 import type { FinancesApi } from '../api/FinancesApi.ts'
 import { assignSlots, type LineSlots } from '../helpers/lineSlots.ts'
 
@@ -52,6 +53,36 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     for (const listener of listeners) listener()
   }
 
+  let started = 0
+  let running = 0
+  let refreshing = false
+
+  /** While a change is being saved the answer may miss it, so the page does not show it. */
+  const load = async () => {
+    const before = started
+    const isQuiet = running === 0
+    const latest = await api.getFinances()
+    if (isQuiet && started === before) update(latest)
+    return latest
+  }
+
+  const refresh = async () => {
+    if (refreshing) return
+    refreshing = true
+    await load().catch(() => undefined)
+    refreshing = false
+  }
+
+  const write = async <T>(send: () => Promise<T>): Promise<T> => {
+    started += 1
+    running += 1
+    try {
+      return await send()
+    } finally {
+      running -= 1
+    }
+  }
+
   const inTurn = <T>(id: Id, task: () => Promise<T>): Promise<T> => {
     const result = (queues.get(id) ?? Promise.resolve()).then(task)
     queues.set(
@@ -64,7 +95,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
   const findItem = (id: Id) => saved.plannedItems.find((item) => item.id === id)
 
   const sendItem = async ({ id, ...body }: PlannedItem) => {
-    const answer = await api.updatePlannedItem(id, body)
+    const answer = await write(() => api.updatePlannedItem(id, body))
     update({ plannedItems: saved.plannedItems.map((item) => (item.id === id ? answer : item)) })
   }
 
@@ -75,7 +106,11 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       const enabled = wanted.get(id)
       if (!item || enabled === undefined || (item.enabled === enabled && !unsure)) return
       try {
-        await sendItem({ ...item, enabled })
+        // Another device may have changed the item, and an update replaces all of it.
+        const { plannedItems } = await load()
+        const latest = plannedItems.find((other) => other.id === id)
+        if (!latest) throw new ApiFailure('not_found')
+        await sendItem({ ...latest, enabled })
         unsure = false
       } catch {
         if (wanted.get(id) === enabled) {
@@ -90,6 +125,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
   return {
     getView: () => view,
+    refresh: () => void refresh(),
     subscribe: (listener: () => void) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
@@ -114,7 +150,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     },
 
     createItem: async (input: PlannedItemInput) => {
-      const item = await api.createPlannedItem(input)
+      const item = await write(() => api.createPlannedItem(input))
       update({ plannedItems: [...saved.plannedItems, item] })
     },
     /** Changes everything except the switch, which only `switchItem` changes. */
@@ -125,30 +161,30 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       }),
     deleteItem: (id: Id) =>
       inTurn(id, async () => {
-        await api.deletePlannedItem(id)
+        await write(() => api.deletePlannedItem(id))
         update({ plannedItems: saved.plannedItems.filter((item) => item.id !== id) })
       }),
 
     createAccount: async (body: RouteBody<'createAccount'>) => {
-      const account = await api.createAccount(body)
+      const account = await write(() => api.createAccount(body))
       update({
         accounts: [...saved.accounts, account],
         balances: [...saved.balances, { accountId: account.id, ...body.balance }],
       })
     },
     renameAccount: async (id: Id, name: string) => {
-      const account = await api.updateAccount(id, { name })
+      const account = await write(() => api.updateAccount(id, { name }))
       update({ accounts: saved.accounts.map((other) => (other.id === id ? account : other)) })
     },
     deleteAccount: async (id: Id) => {
-      await api.deleteAccount(id)
+      await write(() => api.deleteAccount(id))
       update({
         accounts: saved.accounts.filter((account) => account.id !== id),
         balances: saved.balances.filter(({ accountId }) => accountId !== id),
       })
     },
     setBalance: async (id: Id, date: IsoDate, amount: number) => {
-      const balance = await api.setBalance(id, date, { amount })
+      const balance = await write(() => api.setBalance(id, date, { amount }))
       update({
         balances: [
           ...saved.balances.filter((other) => other.accountId !== id || other.date !== date),
