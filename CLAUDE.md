@@ -22,7 +22,7 @@ A private, single-user app that forecasts savings from planned transactions. The
 
 ## Checks
 
-- `pnpm typecheck`, `pnpm format:check`, `pnpm lint`, `pnpm test` and `pnpm build` run on every pull request.
+- `pnpm typecheck`, `pnpm format:check`, `pnpm lint`, `pnpm test` and `pnpm test:e2e` run on every pull request. The last one builds the app and needs Chrome.
 - `pnpm format` formats the code.
 - `pnpm db:generate` writes a migration after a change in `src/server/db/schema.ts`. Deploying runs new migrations.
 - `pnpm test:hooks` tests the git hooks.
