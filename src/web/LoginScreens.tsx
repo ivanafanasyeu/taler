@@ -39,7 +39,10 @@ export function SetupScreen({ onDone }: { onDone: () => void }) {
       await setUp(code.trim())
       onDone()
     },
-    { forbidden: 'The setup code is wrong.', conflict: 'This setup code was already used.' },
+    {
+      forbidden: 'The setup code is wrong, or this is not the main address of the app.',
+      conflict: 'This setup code was already used.',
+    },
   )
   return (
     <Screen>
