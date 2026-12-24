@@ -148,7 +148,7 @@ The code is public, while your data stays only in your database.
 
 - **One user.** The first passkey needs a one-time setup code that only you have. After that, registration is closed.
 - **Long sessions.** You stay logged in for 90 days, renewed each time you use the app. You can end all sessions from the settings.
-- **Lost device.** Register a second passkey as a backup. If both are lost, you set a new setup code from your Vercel account. Each code works once, and using it replaces all old passkeys and sessions.
+- **Lost device.** Your password manager keeps the passkey, so it is not tied to one device. You can also add more. If all are lost, you set a new setup code from your Vercel account. Each code works once, and using it replaces all old passkeys and sessions.
 - **Fixed address.** Passkeys belong to one web address, so your own domain is connected before you register.
 - **No secrets in the repository.** Keys and your domain live in environment variables. Git hooks check every commit and push for secrets, private words, data files and a personal email address. The same secret scan runs on GitHub, because local hooks can be skipped.
 - **Demo.** It runs only on a local machine, entirely in the browser, on invented data.
