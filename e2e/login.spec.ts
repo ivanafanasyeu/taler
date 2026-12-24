@@ -29,10 +29,22 @@ async function addFinances(page: Page) {
   await save.click()
   await expect(total).toHaveText('1,250.50 EUR')
 
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Add expense category' }).click()
+  await dialog.getByLabel('Name').fill('Cycling')
+  await save.click()
+  await page.getByRole('button', { name: 'Edit Cycling' }).click()
+  await dialog.getByLabel('Name').fill('Sport')
+  await dialog.getByRole('radio', { name: 'Sport' }).click()
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Edit Sport' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+
   await page.getByRole('button', { name: 'Add item' }).click()
   await dialog.getByLabel('Name').fill('New bicycle')
   await dialog.getByLabel('From account').selectOption({ label: 'Rainy days (EUR)' })
   await dialog.getByLabel('Amount').fill('400')
+  await dialog.getByLabel('Category').selectOption('Sport')
   await page.route('**/api/planned-items', (route) => route.abort(), { times: 1 })
   await save.click()
   await expect(dialog.getByText('This may still have been saved')).toBeVisible()
@@ -48,6 +60,7 @@ async function addFinances(page: Page) {
   await page.reload()
   await expect(total).toHaveText('1,250.50 EUR')
   await expect(include).not.toBeChecked()
+  await expect(page.getByRole('row', { name: 'New bicycle' })).toContainText('Sport')
 
   await page.getByRole('button', { name: 'Settings' }).click()
   const download = page.waitForEvent('download')
@@ -57,10 +70,18 @@ async function addFinances(page: Page) {
   expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toMatchObject({
     accounts: [{ name: 'Rainy days' }],
     balances: [{ amount: 125050 }],
+    categories: expect.arrayContaining([
+      expect.objectContaining({ kind: 'expense', name: 'Sport', icon: 'sport' }),
+    ]) as unknown,
     plannedItems: [{ name: 'New bicycle', enabled: false }],
   })
+  await page.getByRole('button', { name: 'Edit Sport' }).click()
+  await dialog.getByRole('button', { name: 'Delete category' }).click()
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(total).toBeVisible()
+  await expect(page.getByRole('row', { name: 'New bicycle' })).toContainText('No category')
 }
 
 test('set up, plan, export, add a backup, log out and back in', async ({ page }) => {

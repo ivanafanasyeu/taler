@@ -29,6 +29,9 @@ importers:
       '@simplewebauthn/server':
         specifier: 14.2.1
         version: 14.2.1
+      '@tabler/icons-react':
+        specifier: 3.61.0
+        version: 3.61.0(react@19.3.1)
       dayjs:
         specifier: 1.11.23
         version: 1.11.23
@@ -992,6 +995,14 @@ packages:
   '@simplewebauthn/server@14.2.1':
     resolution: {integrity: sha512-SXV9oOVsVoS22waxI5QvOVjUSZ+n7BTIbbMkl2MoAJ2D+EoCLaTUOVm454wVScLDmu//H3SpNfvDWrwZfsM2eA==}
     engines: {node: '>=22.0.0'}
+
+  '@tabler/icons-react@3.61.0':
+    resolution: {integrity: sha512-xvR4JpW3p12u5qYmTmGK4v3G3IuVy9DxlvNBFsxyE/95BlmXJhwUjBEvPqDP5QXNx4NttbakCjCFTIFYxJBXaQ==}
+    peerDependencies:
+      react: '>= 16'
+
+  '@tabler/icons@3.61.0':
+    resolution: {integrity: sha512-WDY6TLfaGrMV4KP9w7YrHWupMK2pwVRYlQxinosm9v8LYGnpIvRh8rqg1CalUWfHZJUVbax23gFb/ndDjynyWg==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -2385,6 +2396,13 @@ snapshots:
       '@peculiar/asn1-x509-post-quantum': 2.11.1
       '@peculiar/x509': 2.2.0
       reflect-metadata: 0.2.2
+
+  '@tabler/icons-react@3.61.0(react@19.3.1)':
+    dependencies:
+      '@tabler/icons': 3.61.0
+      react: 19.3.1
+
+  '@tabler/icons@3.61.0': {}
 
   '@types/chai@5.2.3':
     dependencies:

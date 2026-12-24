@@ -2,10 +2,12 @@ import { Alert, Button, Container, MantineProvider, Stack } from '@mantine/core'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { RouteResponse } from '../shared/api.ts'
 import { call, onSessionEnded } from './api/client.ts'
+import { serverApi } from './api/serverApi.ts'
 import { LoadingScreen } from './components/common/LoadingScreen.tsx'
 import { useAction } from './hooks/useAction.ts'
 import { HomePage } from './pages/HomePage.tsx'
 import { LoginPage } from './pages/LoginPage.tsx'
+import { SettingsPage } from './pages/SettingsPage.tsx'
 import { SetupPage } from './pages/SetupPage.tsx'
 
 const DemoPage = lazy(async () => ({ default: (await import('./pages/DemoPage.tsx')).DemoPage }))
@@ -22,7 +24,13 @@ function Start() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (state === 'in') return <HomePage onLoggedOut={() => setState('out')} />
+  if (state === 'in') {
+    return (
+      <HomePage api={serverApi}>
+        <SettingsPage onLoggedOut={() => setState('out')} />
+      </HomePage>
+    )
+  }
   if (state === 'out') return <LoginPage onDone={() => setState('in')} />
   if (state === 'setup') return <SetupPage onDone={() => setState('in')} />
   if (!load.error) {

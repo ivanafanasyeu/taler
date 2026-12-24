@@ -1,11 +1,13 @@
 import { Card, Group, Stack, Text } from '@mantine/core'
 import { showDate } from '../../helpers/dates.ts'
-import { showItemAccounts, showItemAmount, showRepeat } from '../../helpers/labels.ts'
+import { showItemAccounts, showRepeat } from '../../helpers/labels.ts'
 import { EditItemButton } from './EditItemButton.tsx'
+import { ItemAmount } from './ItemAmount.tsx'
+import { ItemCategory } from './ItemCategory.tsx'
 import { ItemSwitch } from './ItemSwitch.tsx'
 import { type ItemListProps, inkOf } from './ItemTable.tsx'
 
-export function ItemCards({ store, accounts, items, onEdit }: ItemListProps) {
+export function ItemCards({ store, accounts, categories, items, onEdit }: ItemListProps) {
   return (
     <Stack
       component="ul"
@@ -24,10 +26,11 @@ export function ItemCards({ store, accounts, items, onEdit }: ItemListProps) {
                 <Text fw={500} style={{ overflowWrap: 'anywhere' }}>
                   {item.name}
                 </Text>
-                <Text fw={500} style={{ whiteSpace: 'nowrap' }}>
-                  {showItemAmount(item)}
+                <Text fw={500} ta="right">
+                  <ItemAmount item={item} accounts={accounts} />
                 </Text>
               </Group>
+              <ItemCategory item={item} categories={categories} />
               <Group justify="space-between" wrap="nowrap" align="flex-end" gap="xs">
                 <Text size="sm" c="dimmed" style={{ overflowWrap: 'anywhere' }}>
                   {showDate(item.date)} · {showRepeat(item)}

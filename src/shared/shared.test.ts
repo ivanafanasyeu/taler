@@ -12,16 +12,19 @@ import {
 const a = '11111111-1111-4111-8111-111111111111'
 const b = '22222222-2222-4222-8222-222222222222'
 const vacation: PlannedItemInput = {
+  kind: 'expense',
   name: 'Vacation',
   amount: 300_000,
-  currency: 'EUR',
   fromAccountId: a,
   toAccountId: null,
+  toAmount: null,
+  categoryId: b,
   date: '2027-06-15',
   repeat: null,
   endDate: null,
   enabled: true,
 }
+const transfer = { kind: 'transfer', toAccountId: b, categoryId: null } as const
 const monthly = { unit: 'month', every: 1 } as const
 
 describe('planned items', () => {
@@ -31,23 +34,29 @@ describe('planned items', () => {
       .error?.issues.map((issue) => issue.path.join('.')) ?? []
 
   test.each([
-    ['spending', {}],
-    ['income', { fromAccountId: null, toAccountId: a }],
-    ['a transfer', { toAccountId: b }],
+    ['an expense', {}],
+    ['no category', { categoryId: null }],
+    ['income', { kind: 'income', fromAccountId: null, toAccountId: a }],
+    ['a transfer', transfer],
+    ['a transfer between currencies', { ...transfer, toAmount: 1 }],
+    ['a transfer out of taler', { ...transfer, toAccountId: null }],
     ['repeating forever', { repeat: monthly }],
     ['repeating for one day', { repeat: monthly, endDate: vacation.date }],
   ])('%s is allowed', (_, change) => expect(problems(change)).toEqual([]))
 
   test.each([
-    ['no account', { fromAccountId: null }, 'toAccountId'],
-    ['the same account twice', { toAccountId: a }, 'toAccountId'],
+    ['an expense from nowhere', { fromAccountId: null }, 'fromAccountId'],
+    ['an expense to an account', { toAccountId: b }, 'toAccountId'],
+    ['income to nowhere', { kind: 'income', fromAccountId: null }, 'toAccountId'],
+    ['the same account twice', { ...transfer, toAccountId: a }, 'toAccountId'],
+    ['a second amount on an expense', { toAmount: 1 }, 'toAmount'],
+    ['a category on a transfer', { ...transfer, categoryId: b }, 'categoryId'],
     ['a zero amount', { amount: 0 }, 'amount'],
     ['a negative amount', { amount: -1 }, 'amount'],
     ['part of a cent', { amount: 10.5 }, 'amount'],
     ['an end date without repeating', { endDate: '2027-07-01' }, 'endDate'],
     ['an end before the start', { repeat: monthly, endDate: '2027-06-14' }, 'endDate'],
     ['repeating every 0 months', { repeat: { unit: 'month', every: 0 } }, 'repeat.every'],
-    ['an unknown currency', { currency: 'XXX' }, 'currency'],
     ['a blank name', { name: '  ' }, 'name'],
     ['an unknown field', { extra: 1 }, ''],
   ])('%s is refused', (_, change, field) => expect(problems(change)).toEqual([field]))

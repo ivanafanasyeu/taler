@@ -1,4 +1,4 @@
-import type { Cents, Currency } from '../../shared/model.ts'
+import { MAIN_CURRENCY, type Cents, type Currency } from '../../shared/model.ts'
 
 const plain = /^\d*(?:[.,]\d{1,2})?$/
 const grouped = /^[1-9]\d{0,2}([ .,])\d{3}(?:\1\d{3})*(?:(?!\1)[.,]\d{1,2})?$/
@@ -39,6 +39,9 @@ export function formatConverted(cents: Cents, currency: Currency): string {
   const text = formatAmount(Math.round(cents / 100) * 100, currency)
   return text.startsWith('−') ? `~\u202f${text}` : `~${text}`
 }
+
+export const formatEuros = (cents: Cents, isConverted: boolean) =>
+  (isConverted ? formatConverted : formatAmount)(cents, MAIN_CURRENCY)
 
 /** Text that `parseAmount` reads back as the same amount. */
 export function editableAmount(cents: Cents): string {

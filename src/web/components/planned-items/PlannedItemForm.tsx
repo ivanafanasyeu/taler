@@ -10,11 +10,10 @@ import {
 } from '@mantine/core'
 import { useState } from 'react'
 import {
-  currencies,
   plannedItemInputSchema,
   type Account,
   type Balance,
-  type Currency,
+  type Category,
   type IsoDate,
   type PlannedItem,
   type Repeat,
@@ -27,32 +26,45 @@ import { FormButtons } from '../common/FormButtons.tsx'
 import { fieldErrors, type FieldErrors } from '../../helpers/fieldErrors.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
 import { editableAmount, explainAmount, parseAmount } from '../../helpers/money.ts'
-import { itemKind, type ItemKind } from '../../helpers/labels.ts'
+import { NO_CATEGORY } from '../../helpers/labels.ts'
+import { crossesCurrencies } from '../../helpers/transfers.ts'
 import { createMessages } from '../../hooks/useAction.ts'
 import { useForm } from '../../hooks/useForm.ts'
 
+const OUT_OF_TALER = 'out'
+
 interface Draft {
-  kind: ItemKind
+  kind: PlannedItem['kind']
   name: string
   amount: string
-  currency: Currency | null
+  toAmount: string
   fromAccountId: string
   toAccountId: string
+  categoryIds: Record<Category['kind'], string>
   date: IsoDate | null
   unit: Repeat['unit'] | ''
   every: number | string
   endDate: IsoDate | null
 }
 
+const findOnlyAccount = (accounts: Account[]) =>
+  accounts.length === 1 ? (accounts[0]?.id ?? '') : ''
+
 function startDraft(item: PlannedItem | null, accounts: Account[], today: IsoDate): Draft {
-  const onlyAccount = accounts.length === 1 ? (accounts[0]?.id ?? '') : ''
+  const onlyAccount = findOnlyAccount(accounts)
+  const isOut = item?.kind === 'transfer' && item.toAccountId === null
   return {
-    kind: item ? itemKind(item) : 'spending',
+    kind: item?.kind ?? 'expense',
     name: item?.name ?? '',
     amount: item ? editableAmount(item.amount) : '',
-    currency: item?.currency ?? null,
+    toAmount: item?.toAmount ? editableAmount(item.toAmount) : '',
     fromAccountId: item ? (item.fromAccountId ?? '') : onlyAccount,
-    toAccountId: item ? (item.toAccountId ?? '') : onlyAccount,
+    toAccountId: isOut ? OUT_OF_TALER : item ? (item.toAccountId ?? '') : onlyAccount,
+    categoryIds: {
+      income: '',
+      expense: '',
+      ...(item && item.kind !== 'transfer' && { [item.kind]: item.categoryId ?? '' }),
+    },
     date: item?.date ?? tomorrowOf(today),
     unit: item?.repeat?.unit ?? '',
     every: item?.repeat?.every ?? 1,
@@ -65,6 +77,7 @@ interface PlannedItemFormProps {
   item: PlannedItem | null
   accounts: Account[]
   balances: Balance[]
+  categories: Category[]
   today: IsoDate
   onClose: () => void
   onDeleted: () => void
@@ -75,6 +88,7 @@ export function PlannedItemForm({
   item,
   accounts,
   balances,
+  categories,
   today,
   onClose,
   onDeleted,
@@ -83,19 +97,39 @@ export function PlannedItemForm({
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }))
 
   const usesFrom = draft.kind !== 'income'
-  const usesTo = draft.kind !== 'spending'
-  const mainAccountId = usesFrom ? draft.fromAccountId : draft.toAccountId
-  const currency =
-    draft.currency ?? accounts.find(({ id }) => id === mainAccountId)?.currency ?? 'EUR'
+  const usesTo = draft.kind !== 'expense'
+  const isOut = draft.kind === 'transfer' && draft.toAccountId === OUT_OF_TALER
+  const hasToAmount = crossesCurrencies(draft, accounts)
+  const ownCategories = categories.filter(({ kind }) => kind === draft.kind)
+  const categoryId = ownCategories.find(({ id }) =>
+    draft.kind === 'transfer' ? false : id === draft.categoryIds[draft.kind],
+  )?.id
+
+  const changeKind = (kind: Draft['kind']) => {
+    let { toAccountId } = draft
+    if (kind === 'transfer') {
+      if (toAccountId === draft.fromAccountId) toAccountId = ''
+    } else if (toAccountId === '' || toAccountId === OUT_OF_TALER) {
+      toAccountId = findOnlyAccount(accounts)
+    }
+    set({ kind, toAccountId })
+  }
+
+  const labelAmount = (label: string, accountId: string) => {
+    const currency = accounts.find(({ id }) => id === accountId)?.currency
+    return currency ? `${label} in ${currency}` : label
+  }
 
   const form = useForm({
     read: () => {
       const result = plannedItemInputSchema.safeParse({
+        kind: draft.kind,
         name: draft.name,
         amount: parseAmount(draft.amount),
-        currency,
         fromAccountId: (usesFrom && draft.fromAccountId) || null,
-        toAccountId: (usesTo && draft.toAccountId) || null,
+        toAccountId: (usesTo && !isOut && draft.toAccountId) || null,
+        toAmount: hasToAmount ? parseAmount(draft.toAmount) : null,
+        categoryId: categoryId ?? null,
         date: draft.date,
         repeat: draft.unit ? { unit: draft.unit, every: draft.every } : null,
         endDate: draft.unit ? draft.endDate : null,
@@ -104,7 +138,10 @@ export function PlannedItemForm({
       const errors: FieldErrors = result.error ? fieldErrors(result.error) : {}
       const unclear = explainAmount(draft.amount)
       if (unclear) errors.amount = unclear
-      if (!usesTo) delete errors.toAccountId
+      if (hasToAmount && parseAmount(draft.toAmount) === null) {
+        errors.toAmount =
+          explainAmount(draft.toAmount) ?? 'Enter the amount that arrives, for example 1250.50'
+      }
       if (usesFrom && !draft.fromAccountId) errors.fromAccountId = 'Choose an account'
       if (usesTo && !draft.toAccountId) errors.toAccountId = 'Choose an account'
       const value = Object.keys(errors).length === 0 ? (result.data ?? null) : null
@@ -138,12 +175,12 @@ export function PlannedItemForm({
             fullWidth
             aria-label="Kind"
             data={[
-              { value: 'spending', label: 'Spending' },
+              { value: 'expense', label: 'Expense' },
               { value: 'income', label: 'Income' },
               { value: 'transfer', label: 'Transfer' },
             ]}
             value={draft.kind}
-            onChange={(kind) => set({ kind })}
+            onChange={changeKind}
           />
           <TextInput
             label="Name"
@@ -165,7 +202,14 @@ export function PlannedItemForm({
           {usesTo && (
             <NativeSelect
               label="To account"
-              data={accountChoices}
+              data={
+                draft.kind === 'transfer'
+                  ? [
+                      ...accountChoices,
+                      { value: OUT_OF_TALER, label: 'Out of taler, such as cash' },
+                    ]
+                  : accountChoices
+              }
               value={draft.toAccountId}
               error={form.errors.toAccountId}
               onChange={(event) => set({ toAccountId: event.currentTarget.value })}
@@ -173,21 +217,43 @@ export function PlannedItemForm({
           )}
           <Group grow align="flex-start">
             <TextInput
-              label="Amount"
+              label={labelAmount('Amount', usesFrom ? draft.fromAccountId : draft.toAccountId)}
               inputMode="decimal"
               autoComplete="off"
               value={draft.amount}
               error={form.errors.amount}
               onChange={(event) => set({ amount: event.currentTarget.value })}
             />
-            <NativeSelect
-              label="Currency"
-              data={currencies}
-              value={currency}
-              error={form.errors.currency}
-              onChange={(event) => set({ currency: event.currentTarget.value as Currency })}
-            />
+            {hasToAmount && (
+              <TextInput
+                label={labelAmount('Arrives', draft.toAccountId)}
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.toAmount}
+                error={form.errors.toAmount}
+                onChange={(event) => set({ toAmount: event.currentTarget.value })}
+              />
+            )}
           </Group>
+          {draft.kind !== 'transfer' && (
+            <NativeSelect
+              label="Category"
+              description={
+                ownCategories.length === 0 ? 'You can add categories in the settings.' : undefined
+              }
+              data={[
+                { value: '', label: NO_CATEGORY },
+                ...ownCategories.map(({ id, name }) => ({ value: id, label: name })),
+              ]}
+              value={categoryId ?? ''}
+              error={form.errors.categoryId}
+              onChange={(event) =>
+                set({
+                  categoryIds: { ...draft.categoryIds, [draft.kind]: event.currentTarget.value },
+                })
+              }
+            />
+          )}
           <DateField
             label={draft.unit ? 'First date' : 'Date'}
             value={draft.date}

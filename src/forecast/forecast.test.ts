@@ -339,68 +339,36 @@ describe('transfers', () => {
     expect(steps(result.days, result.total)).toEqual([['2027-01-10', 1050]])
   })
 
+  test('out of taler lower the total', () => {
+    const plannedItems = [item({ kind: 'transfer', amount: 300, fromAccountId: 'a' })]
+    expect(lastOf({ ...two, plannedItems })).toEqual({ total: 750, accounts: [700, 50] })
+  })
+
   test('count only for the account whose balance is older', () => {
     const balances = [balance('a', '2027-01-05', 1000), balance('b', '2027-01-08', 50)]
     const plannedItems = [
-      item({ amount: 300, date: '2027-01-07', fromAccountId: 'a', toAccountId: 'b' }),
+      item({ amount: 300, date: '2027-01-08', fromAccountId: 'a', toAccountId: 'b' }),
     ]
     expect(lastOf({ ...two, balances, plannedItems })).toEqual({ total: 750, accounts: [700, 50] })
   })
 })
 
 describe('currencies', () => {
-  test('an item in the currency of its account is not converted', () => {
+  test('an item is in the currency of its account', () => {
     const fields = {
       accounts: [account('a', 'PLN')],
-      rates: rates(4.435, 1.0686),
-      plannedItems: [item({ amount: 12_345, currency: 'PLN', toAccountId: 'a' })],
+      plannedItems: [item({ amount: 12_345, toAccountId: 'a' })],
     }
-    expect(lastOf(fields).accounts).toEqual([12_345])
+    expect(lastOf(fields)).toEqual({ total: 3086, accounts: [12_345] })
   })
 
-  test.each([
-    ['EUR', 'PLN', 4000],
-    ['PLN', 'EUR', 250],
-    ['USD', 'PLN', 3200],
-    ['PLN', 'USD', 313],
-  ] as const)('1000 from %s to %s', (currency, accountCurrency, expected) => {
-    const fields = {
-      accounts: [account('a', accountCurrency)],
-      plannedItems: [item({ amount: 1000, currency, toAccountId: 'a' })],
-    }
-    expect(lastOf(fields).accounts).toEqual([expected])
-  })
-
-  test('a transfer between currencies', () => {
+  test('a transfer between currencies uses both amounts, not the rate', () => {
     const fields = {
       accounts: [account('a', 'EUR'), account('b', 'PLN')],
       balances: [balance('a', '2027-01-10', 10_000), balance('b', '2027-01-10', 0)],
-      plannedItems: [item({ amount: 2000, fromAccountId: 'a', toAccountId: 'b' })],
+      plannedItems: [item({ amount: 2000, toAmount: 8400, fromAccountId: 'a', toAccountId: 'b' })],
     }
-    expect(lastOf(fields)).toEqual({ total: 10_000, accounts: [8000, 8000] })
-  })
-
-  test('a transfer in a third currency is rounded separately for each account', () => {
-    const fields = {
-      accounts: [account('a', 'EUR'), account('b', 'PLN')],
-      balances: [balance('a', '2027-01-10', 0), balance('b', '2027-01-10', 0)],
-      rates: rates(3, 2),
-      // 50.5 euro cents and 151.5 grosze.
-      plannedItems: [item({ amount: 101, currency: 'USD', fromAccountId: 'a', toAccountId: 'b' })],
-    }
-    expect(lastOf(fields).accounts).toEqual([-51, 152])
-  })
-
-  test('each time an item happens is rounded', () => {
-    const fields = {
-      rates: rates(3, 2),
-      until: '2027-01-31',
-      // 33.33 euro cents, three times.
-      plannedItems: [
-        item({ currency: 'PLN', toAccountId: 'a', repeat: { unit: 'week', every: 1 } }),
-      ],
-    }
-    expect(lastOf(fields).accounts).toEqual([99])
+    expect(lastOf(fields)).toEqual({ total: 10_100, accounts: [8000, 8400] })
   })
 
   const totalOf = (pln: number, usd: number) =>
@@ -440,9 +408,14 @@ const mixed = input({
     balance('c', '2027-01-12', 333),
   ],
   plannedItems: [
-    item({ fromAccountId: 'a', toAccountId: 'b', repeat: { unit: 'week', every: 1 } }),
-    item({ currency: 'USD', date: '2027-01-07', toAccountId: 'a' }),
-    item({ currency: 'PLN', date: '2027-01-14', fromAccountId: 'c' }),
+    item({
+      fromAccountId: 'a',
+      toAccountId: 'b',
+      toAmount: 450,
+      repeat: { unit: 'week', every: 1 },
+    }),
+    item({ date: '2027-01-07', toAccountId: 'a' }),
+    item({ date: '2027-01-14', fromAccountId: 'c' }),
   ],
   rates: rates(4.435, 1.0686),
 })
@@ -502,11 +475,6 @@ describe('broken input is refused', () => {
     [
       'no rate for an account',
       { accounts: [account('a', 'PLN')], rates: [] },
-      'Forecast: an exchange rate is missing',
-    ],
-    [
-      'no rate for an item',
-      { plannedItems: [item({ currency: 'USD', toAccountId: 'a' })], rates: [] },
       'Forecast: an exchange rate is missing',
     ],
     [

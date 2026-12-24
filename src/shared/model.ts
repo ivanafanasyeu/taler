@@ -40,12 +40,70 @@ export const repeatSchema = z.strictObject({
 })
 export type Repeat = z.infer<typeof repeatSchema>
 
-const plannedItemFields = z.strictObject({
+export const categoryIcons = [
+  'wallet',
+  'briefcase',
+  'chart',
+  'gift',
+  'home',
+  'bolt',
+  'food',
+  'coffee',
+  'cart',
+  'shirt',
+  'car',
+  'bus',
+  'plane',
+  'health',
+  'sport',
+  'book',
+  'game',
+  'music',
+  'phone',
+  'child',
+  'pet',
+  'tools',
+  'shield',
+  'dots',
+] as const
+export const categoryColors = [
+  'red',
+  'pink',
+  'grape',
+  'violet',
+  'indigo',
+  'blue',
+  'cyan',
+  'teal',
+  'green',
+  'lime',
+  'yellow',
+  'orange',
+] as const
+
+/** The kind never changes, because planned items of the same kind use the category. */
+export const categorySchema = z.strictObject({
+  id: idSchema,
+  kind: z.enum(['income', 'expense']),
   name: nameSchema,
+  icon: z.enum(categoryIcons),
+  color: z.enum(categoryColors),
+})
+export type Category = z.infer<typeof categorySchema>
+
+/** Income has only a "to" account, an expense only a "from" account. */
+const plannedItemFields = z.strictObject({
+  kind: z.enum(['income', 'expense', 'transfer']),
+  name: nameSchema,
+  /** In the currency of the "from" account, or of the "to" account for income. */
   amount: centsSchema.positive(),
-  currency: currencySchema,
   fromAccountId: idSchema.nullable(),
+  /** A transfer without one takes the money out of taler, for example as cash. */
   toAccountId: idSchema.nullable(),
+  /** What arrives, entered by hand. Only for a transfer between two currencies. */
+  toAmount: centsSchema.positive().nullable(),
+  /** Of the same kind as the item. A transfer has none. */
+  categoryId: idSchema.nullable(),
   date: isoDateSchema,
   repeat: repeatSchema.nullable(),
   endDate: isoDateSchema.nullable(),
@@ -58,11 +116,23 @@ const checkPlannedItem = (item: PlannedItemFields, context: z.RefinementCtx) => 
   const stop = (field: keyof PlannedItemFields, message: string) =>
     context.addIssue({ code: 'custom', path: [field], message })
 
-  if (item.fromAccountId === null && item.toAccountId === null) {
-    stop('toAccountId', 'Choose at least one account')
+  if (item.kind === 'income') {
+    if (item.fromAccountId !== null) stop('fromAccountId', 'Income has no account it comes from')
+    if (item.toAccountId === null) stop('toAccountId', 'Choose an account')
+  } else {
+    if (item.fromAccountId === null) stop('fromAccountId', 'Choose an account')
+    if (item.kind === 'expense' && item.toAccountId !== null) {
+      stop('toAccountId', 'An expense has no account it goes to')
+    }
   }
   if (item.fromAccountId !== null && item.fromAccountId === item.toAccountId) {
     stop('toAccountId', 'Choose two different accounts')
+  }
+  if (item.toAmount !== null && (item.kind !== 'transfer' || item.toAccountId === null)) {
+    stop('toAmount', 'Only a transfer between two accounts has a second amount')
+  }
+  if (item.categoryId !== null && item.kind === 'transfer') {
+    stop('categoryId', 'A transfer has no category')
   }
   if (item.endDate !== null && item.repeat === null) {
     stop('endDate', 'Only a repeating item has an end date')
@@ -92,6 +162,7 @@ export const financesSchema = z.strictObject({
   /** Every account has at least one balance. */
   accounts: z.array(accountSchema),
   balances: z.array(balanceSchema),
+  categories: z.array(categorySchema),
   plannedItems: z.array(plannedItemSchema),
   /** Always one for each currency except EUR. */
   rates: z.array(rateSchema),

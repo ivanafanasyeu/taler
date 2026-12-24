@@ -11,12 +11,13 @@ Stage 1 is done when you can log in, enter your accounts and planned transaction
 | In stage 1 | Left for later |
 | --- | --- |
 | Accounts with a balance on a given date, entered by hand | Bank connections and imports |
-| Planned income and spending, one-off or repeating | Daily spending tracking and categories |
+| Planned income and spending, one-off or repeating | Daily spending tracking |
 | Transfers between your own accounts | Investment returns and interest |
 | Chart of total balance and of each account, for 3, 6 or 12 months, this year, or all time | Text input and questions about your finances |
+| Categories for income and for expenses, with a pie chart of each |  |
 | “What if” switch: turn any planned item on or off and see both lines | Native iOS app |
 | Passkey login with a long session | Exact bank exchange rates |
-| Public demo with invented data, for recruiters |  |
+| Demo with invented data, for anyone who runs the code |  |
 
 Stage 1 also covers accounts in EUR, PLN and USD with one combined total, shown in EUR by default. On a phone, you add the app to the home screen and it opens full screen, without browser borders.
 
@@ -68,7 +69,7 @@ HeroUI would be the better pick if a native iOS app were certain. Even then the 
 
 ## Data and forecast rules
 
-Four tables hold your finances and exchange rates. Five more serve the login: passkeys, sessions, used setup codes, login challenges and rate limits. The last two are tables because server functions on Vercel do not reliably share memory.
+Five tables hold your finances and exchange rates. Five more serve the login: passkeys, sessions, used setup codes, login challenges and rate limits. The last two are tables because server functions on Vercel do not reliably share memory.
 
 The exact fields are in `src/shared/model.ts`, the routes in `src/shared/api.ts`, and the input and output of the forecast in `src/shared/forecast.ts`.
 
@@ -76,20 +77,24 @@ The exact fields are in `src/shared/model.ts`, the routes in `src/shared/api.ts`
 | --- | --- |
 | accounts | name, currency |
 | balances | account, date, amount |
-| planned\_items | name, amount, currency, from account, to account, date, repeat rule, end date, enabled |
+| categories | kind (income or expense), name, icon, colour |
+| planned\_items | kind, name, amount, from account, to account, arriving amount, category, date, repeat rule, end date, enabled |
 | rates | currency, how much one euro buys, date |
 
-A planned item with only a “to” account is income, with only a “from” account is spending, and with both is a transfer.
+A planned item is income into an account, an expense from an account, or a transfer. A transfer goes to another of your accounts, or out of taler, for example when you take out cash.
 
 1. Each account starts from its latest entered balance.
 2. Planned items dated after that balance are applied day by day. Earlier ones are ignored, because the balance already includes them.
 3. When reality differs from the plan, you enter a new balance and the forecast continues from there.
 4. Items repeat weekly, monthly or yearly, at any interval. A monthly item on the 31st falls on the last day of shorter months.
-5. Amounts are stored as whole cents in their own currency, and converted only for display or when an item and its account use different currencies.
+5. Amounts are stored as whole cents in their own currency, and converted only for display. An item is always in the currency of its account. For a transfer between two currencies, you enter both amounts yourself.
 6. Each planned item has an on/off switch in its table row, and the forecast uses only the items that are on. While any item is off, the chart shows a second, lighter line with everything switched on. The chart changes at once and the switch is saved in the background, with no save button. If saving fails, the switch goes back and the app says so.
 7. A new account starts with the balance you enter, or 0. Its only balance can't be deleted. Without any accounts, the total is 0. An account has at most one balance per day.
 8. An account's currency can't be changed. An account can be deleted once no planned item uses it.
 9. An amount converted with an exchange rate is shown with “~” in front, such as ~1,250 EUR. This includes the total when any account is not in EUR.
+10. Income and expenses have separate categories. You edit the name, icon and colour of each in the settings. An item without a category counts as “No category”. Deleting a category keeps its items.
+11. Two pie charts show income and expenses by category, in EUR, for the chosen range. They count every time an item happens in that range. Transfers, money taken out of taler and items that are switched off do not count.
+12. The pie charts can also look back: “this year” starts on 1 January, and “all” starts with the earliest planned item. The other ranges start today.
 
 For example, with 10,000 today, 500 saved each month and a 3,000 vacation in month 6, the balance after 12 months is 13,000. With the vacation switched off it is 16,000. The chart shows both lines.
 
@@ -99,7 +104,7 @@ Rates come from [Frankfurter](https://frankfurter.dev), which is free, needs no 
 
 - When you open the app, the server checks the saved rates and fetches new ones if they are more than 7 days old. No scheduled job is needed.
 - If Frankfurter is down, the app keeps using the last saved rates and shows their date. The database starts with the rates above, so there is always one.
-- The whole forecast uses today’s rate, because future rates can’t be known.
+- The total and the pie charts use today’s rate, because future rates can’t be known.
 - Another currency can be added later as one more entry in a list.
 
 ### Chart ranges
@@ -110,12 +115,12 @@ The buttons are 3 months, 6 months, 12 months, this year and all. The chart open
 
 ## Build steps
 
-The work is six steps, and the three in the middle can go to separate Claude agents.
+The work is seven steps, and the three in the middle can go to separate Claude agents.
 
 ```mermaid
 flowchart TD
   A[1. Foundation] --> B[2. Forecast engine] & C[3. Server and data] & D[4. Screens and chart]
-  B & C & D --> E[5. Put it together] --> F[6. Public release]
+  B & C & D --> E[5. Put it together] --> F[6. Categories] --> G[7. Public release]
 ```
 
 | Step | Done when |
@@ -125,7 +130,8 @@ flowchart TD
 | 3. Server and data | Every request without a session is refused, data survives a redeploy, rates refresh weekly, and export works |
 | 4. Screens and chart | You can click through accounts, planned items and the chart on invented data |
 | 5. Put it together | You enter your real accounts and see your own forecast |
-| 6. Public release | The repository is public, and the demo opens without a login |
+| 6. Categories | You edit categories in the settings, choose one for each item, and see where money comes from and where it goes |
+| 7. Public release | The repository is public, and anyone can run the app and its demo on their own computer by following the README. No link to the live app, and no demo on it |
 
 ### How the agents work together
 
@@ -145,7 +151,7 @@ The code is public, while your data stays only in your database.
 - **Lost device.** Register a second passkey as a backup. If both are lost, you set a new setup code from your Vercel account. Each code works once, and using it replaces all old passkeys and sessions.
 - **Fixed address.** Passkeys belong to one web address, so your own domain is connected before you register.
 - **No secrets in the repository.** Keys and your domain live in environment variables. Git hooks check every commit and push for secrets, private words, data files and a personal email address. The same secret scan runs on GitHub, because local hooks can be skipped.
-- **Recruiter demo.** It runs entirely in the browser on invented data and never contacts your database.
+- **Demo.** It runs only on a local machine, entirely in the browser, on invented data.
 
 ### SECURITY.md
 
@@ -172,4 +178,4 @@ The model can run on your own machine, which is private but works only while tha
 
 - **Decided by you:** Vercel with Turso, on your own domain. EUR, PLN and USD, with EUR as the main currency and approximate weekly rates. The five chart ranges.
 - **My picks, easy to change:** Mantine for the UI.
-- **My assumption:** the repository stays private until step 6, then becomes public under the MIT licence.
+- **My assumption:** the repository stays private until step 7, then becomes public under the MIT licence.
