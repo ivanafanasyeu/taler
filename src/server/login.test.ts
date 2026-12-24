@@ -1,3 +1,5 @@
+import type { InStatement, ResultSet } from '@libsql/client'
+import { sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest'
 import { loginChallenges, passkeys, sessions, usedSetupCodes } from './db/schema.ts'
 import { MAX_ATTEMPTS } from './guards.ts'
@@ -12,6 +14,20 @@ let passkey: SoftPasskey
 let log: MockInstance<typeof console.info>
 
 const events = () => log.mock.calls.map(([line]) => String(line))
+
+function afterChallengeIsUsed(action: () => PromiseLike<unknown>) {
+  const client = server.db.$client
+  const execute = client.execute.bind(client) as (statement: InStatement) => Promise<ResultSet>
+  let waiting = true
+  vi.spyOn(client, 'execute').mockImplementation(async (statement: unknown) => {
+    const result = await execute(statement as InStatement)
+    if (waiting && JSON.stringify(statement).includes('delete from \\"login_challenges')) {
+      waiting = false
+      await action()
+    }
+    return result
+  })
+}
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: start })
@@ -41,6 +57,34 @@ describe('setup', () => {
     expect((await browser.send('POST', '/api/setup', body)).status).toBe(403)
     expect(await server.db.$count(passkeys)).toBe(0)
     expect(events()).toEqual(['security: setup_failed', 'security: setup_failed'])
+  })
+
+  test.each([
+    ['another address', { origin: 'https://evil.example' }],
+    ['another site id', { rpID: 'evil.example' }],
+    ['an unverified user', { userVerified: false }],
+  ])('refuses %s', async (_, changes) => {
+    expect((await browser.setup(passkey, setupCode, changes)).status).toBe(403)
+    expect(await server.db.$count(passkeys)).toBe(0)
+    expect(await browser.state()).toBe('setup')
+  })
+
+  test('refuses a challenge that is made up or meant for logging in', async () => {
+    for (const challenge of ['bWFkZS11cA', await browser.challenge('/api/login/options')]) {
+      const body = { setupCode, passkey: passkey.create(challenge) }
+      expect((await browser.send('POST', '/api/setup', body)).status).toBe(403)
+    }
+  })
+
+  test('a crash halfway does not use up the code', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await server.db.run(
+      sql`create trigger crash before insert on passkeys begin select raise(abort, 'crash'); end`,
+    )
+    expect((await browser.setup(passkey)).status).toBe(500)
+    expect(await browser.state()).toBe('setup')
+    await server.db.run(sql`drop trigger crash`)
+    expect((await browser.setup(passkey)).status).toBe(204)
   })
 
   test('is closed when the server has no code', async () => {
@@ -162,6 +206,24 @@ describe('login', () => {
     expect((await browser.login(passkey)).status).toBe(401)
   })
 
+  test('stops when the passkey is deleted meanwhile', async () => {
+    const answer = passkey.get(await browser.challenge('/api/login/options'))
+    afterChallengeIsUsed(() => server.db.delete(passkeys))
+    expect((await browser.send('POST', '/api/login', { passkey: answer })).status).toBe(401)
+    expect(browser.cookie).toBe('')
+    expect(await browser.state()).toBe('out')
+  })
+
+  test.each(['/api/setup/options', '/api/setup', '/api/login/options', '/api/login'])(
+    '%s is rate limited',
+    async (path) => {
+      browser.ip = '192.0.2.4'
+      for (let i = 0; i < MAX_ATTEMPTS; i++) await browser.send('POST', '/api/login/options')
+      expect((await browser.send('POST', path)).status).toBe(429)
+      expect(events()).toContain('security: rate_limited')
+    },
+  )
+
   test('is rate limited for each visitor', async () => {
     browser.ip = '192.0.2.3'
     for (let i = 0; i < MAX_ATTEMPTS; i++) {
@@ -260,6 +322,20 @@ describe('more passkeys', () => {
 
   test('the same one cannot be added twice', async () => {
     expect((await browser.addPasskey(passkey)).status).toBe(409)
+  })
+
+  test('none is added when the session ends meanwhile', async () => {
+    const challenge = await browser.challenge('/api/passkeys/options')
+    const body = { passkey: new SoftPasskey().create(challenge) }
+    const ownersNewSession = { tokenHash: 'x', expiresAt: new Date(start.getTime() + DAY) }
+    afterChallengeIsUsed(() =>
+      server.db.batch([
+        server.db.delete(sessions),
+        server.db.insert(sessions).values(ownersNewSession),
+      ]),
+    )
+    expect((await browser.send('POST', '/api/passkeys', body)).status).toBe(401)
+    expect(await server.db.$count(passkeys)).toBe(1)
   })
 
   test('a challenge for logging in cannot add one', async () => {

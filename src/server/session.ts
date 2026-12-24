@@ -27,6 +27,9 @@ export function newSession() {
   return { row, send: (c: Context) => sendCookie(c, token) }
 }
 
+export const isCurrentSession = (c: Context) =>
+  and(eq(sessions.tokenHash, sha256(readToken(c) ?? '')), gt(sessions.expiresAt, new Date()))
+
 export async function hasSession(c: Context, db: Database) {
   const token = readToken(c)
   if (!token) return false

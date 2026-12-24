@@ -79,6 +79,8 @@ There is one user. Anyone else who reaches the server must see nothing except th
 2. End all sessions if the database token or a session token was exposed.
 3. Then clean the history, and add a check that would have caught it.
 
+If you replace a setup code, delete older production deployments in Vercel. Each deployment keeps the settings it was built with, so an old one would still accept an old code that was never used.
+
 ## Reporting a problem
 
 Use **Security > Report a vulnerability** on this repository's GitHub page. Please do not open a public issue.
