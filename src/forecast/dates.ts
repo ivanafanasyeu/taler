@@ -18,3 +18,9 @@ export const addMonths = (day: DayNumber, months: number): DayNumber => {
   const endOfMonth = Date.UTC(year, month + 1, 0)
   return Math.min(sameDate, endOfMonth) / DAY_MS
 }
+
+/** Counts calendar months and ignores the day of the month. */
+export const monthsBetween = (start: DayNumber, end: DayNumber): number => {
+  const [from, to] = [new Date(start * DAY_MS), new Date(end * DAY_MS)]
+  return (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()
+}

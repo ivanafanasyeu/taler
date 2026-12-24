@@ -15,11 +15,13 @@ export const balance = (accountId: Id, date: IsoDate, amount: number): Balance =
 
 export const item = (fields: Partial<PlannedItem>): PlannedItem => ({
   id: 'item',
+  kind: fields.fromAccountId ? (fields.toAccountId ? 'transfer' : 'expense') : 'income',
   name: 'Invented item',
   amount: 100,
-  currency: 'EUR',
   fromAccountId: null,
   toAccountId: null,
+  toAmount: null,
+  categoryId: null,
   date: '2027-01-15',
   repeat: null,
   endDate: null,
@@ -35,6 +37,7 @@ export const rates = (pln: number, usd: number): Rate[] => [
 export const input = (fields: Partial<ForecastInput>): ForecastInput => ({
   accounts: [account('a')],
   balances: [balance('a', '2027-01-10', 0)],
+  categories: [],
   plannedItems: [],
   rates: rates(4, 1.25),
   today: '2027-01-10',
