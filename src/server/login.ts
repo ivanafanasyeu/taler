@@ -9,11 +9,11 @@ import {
 import { and, eq, getTableColumns, gt, lt, sql, type SQL } from 'drizzle-orm'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { Hono } from 'hono'
-import { paramSchemas, routes, type RouteBody, type RouteResponse } from '../shared/api.ts'
+import { routes, type RouteBody, type RouteResponse } from '../shared/api.ts'
 import { sameHash, sha256 } from './crypto.ts'
 import { loginChallenges, passkeys, sessions, usedSetupCodes } from './db/schema.ts'
 import { limitAttempts } from './guards.ts'
-import { logEvent, readBody, Refusal, type AppConfig } from './http.ts'
+import { logEvent, readBody, readParam, Refusal, type AppConfig } from './http.ts'
 import {
   deleteExpiredSessions,
   endSession,
@@ -253,9 +253,7 @@ export function loginRoutes({ db, origin, setupCodeHash }: AppConfig) {
   })
 
   app.delete(routes.deletePasskey.path, async (c) => {
-    const id = paramSchemas.passkeyId.safeParse(c.req.param('passkeyId'))
-    if (!id.success) throw new Refusal('not_found')
-    const isThisOne = eq(passkeys.id, id.data)
+    const isThisOne = eq(passkeys.id, readParam(c, 'passkeyId'))
     const deleted = await db
       .delete(passkeys)
       .where(and(isThisOne, sql`(select count(*) from ${passkeys}) > 1`))

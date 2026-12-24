@@ -1,4 +1,5 @@
-import { blob, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { blob, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import type { Currency, Rate, Repeat } from '../../shared/model.ts'
 
 export const passkeys = sqliteTable('passkeys', {
   id: text().primaryKey(),
@@ -28,4 +29,41 @@ export const rateLimits = sqliteTable('rate_limits', {
   key: text().primaryKey(),
   count: integer().notNull(),
   resetsAt: integer({ mode: 'timestamp_ms' }).notNull(),
+})
+
+export const accounts = sqliteTable('accounts', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  currency: text().$type<Currency>().notNull(),
+})
+
+export const balances = sqliteTable(
+  'balances',
+  {
+    accountId: text().notNull(),
+    date: text().notNull(),
+    amount: integer().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.accountId, table.date] })],
+)
+
+export const plannedItems = sqliteTable('planned_items', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  amount: integer().notNull(),
+  currency: text().$type<Currency>().notNull(),
+  fromAccountId: text(),
+  toAccountId: text(),
+  date: text().notNull(),
+  repeatUnit: text().$type<Repeat['unit']>(),
+  repeatEvery: integer(),
+  endDate: text(),
+  enabled: integer({ mode: 'boolean' }).notNull(),
+})
+
+export const rates = sqliteTable('rates', {
+  currency: text().$type<Rate['currency']>().primaryKey(),
+  perEuro: real().notNull(),
+  date: text().notNull(),
+  checkedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 })

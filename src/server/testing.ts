@@ -9,12 +9,14 @@ import { migrateDatabase } from './db/migrate.ts'
 export const origin = 'https://taler.example'
 export const setupCode = 'a-setup-code-for-tests'
 
-export async function createTestApp(code: string | undefined = setupCode) {
-  const db = openDatabase(createClient({ url: ':memory:' }))
+const noNetwork: typeof fetch = () => Promise.reject(new Error('Tests have no network'))
+
+export async function createTestApp({ url = ':memory:', fetch = noNetwork } = {}) {
+  const db = openDatabase(createClient({ url }))
   await migrateDatabase(db)
   const withCode = (next: string | undefined) =>
-    createApp({ db, origin, setupCodeHash: next && sha256(next) })
-  return { db, app: withCode(code), withCode }
+    createApp({ db, origin, setupCodeHash: next && sha256(next), fetch })
+  return { db, app: withCode(setupCode), withCode }
 }
 
 export type App = ReturnType<typeof createApp>
