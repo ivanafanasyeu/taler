@@ -78,20 +78,49 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
   let running = 0
   let refreshing = false
 
-  /** While a change is being saved the answer may miss it, so the page does not show it. */
+  let isBehind = false
+
+  /** An item can use an account or category that another device has just added. */
+  const addUnknown = ({ accounts, balances, categories }: Finances) => {
+    const isNew = <T extends { id: Id }>(known: T[]) => {
+      const ids = new Set(known.map(({ id }) => id))
+      return ({ id }: T) => !ids.has(id)
+    }
+    const newAccounts = accounts.filter(isNew(saved.accounts))
+    const newIds = new Set(newAccounts.map(({ id }) => id))
+    update({
+      accounts: [...saved.accounts, ...newAccounts],
+      balances: [...saved.balances, ...balances.filter(({ accountId }) => newIds.has(accountId))],
+      categories: [...saved.categories, ...categories.filter(isNew(saved.categories))],
+    })
+  }
+
+  /** While a change is being saved the answer may miss it, so all of it is loaded again later. */
   const load = async () => {
     const before = started
     const isQuiet = running === 0
     const latest = await api.getFinances()
-    if (isQuiet && started === before) update(latest)
+    if (isQuiet && started === before) {
+      update(latest)
+    } else {
+      addUnknown(latest)
+      isBehind = true
+      catchUp()
+    }
     return latest
   }
 
   const refresh = async () => {
     if (refreshing) return
     refreshing = true
+    isBehind = false
     await load().catch(() => undefined)
     refreshing = false
+    catchUp()
+  }
+
+  const catchUp = () => {
+    if (isBehind && running === 0) void refresh()
   }
 
   const write = async <T>(send: () => Promise<T>): Promise<T> => {
@@ -101,6 +130,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       return await send()
     } finally {
       running -= 1
+      catchUp()
     }
   }
 

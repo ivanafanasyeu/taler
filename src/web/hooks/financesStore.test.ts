@@ -105,3 +105,27 @@ test('deleting a category keeps its items, also while one of them is being switc
   expect(shown(id)).toBe(false)
   expect(store.getView().failedSwitches).toEqual([])
 })
+
+test('an account and a category from another device arrive while a change is being saved', async () => {
+  const { store, memory, answerNext, ids } = await setUp()
+  const [first = '', second = ''] = ids
+  store.switchItem(first, false)
+  await settle()
+
+  const balance = { date: '2026-01-31', amount: 500 }
+  const account = await memory.createAccount({ name: 'New', currency: 'EUR', balance })
+  const look = { name: 'New', icon: 'car', color: 'red' } as const
+  const category = await memory.createCategory({ kind: 'expense', ...look })
+  const { plannedItems } = await memory.getFinances()
+  const { id: _, ...item } = plannedItems.find((other) => other.id === second)!
+  const moved = { fromAccountId: account.id, toAccountId: null, categoryId: category.id }
+  await memory.updatePlannedItem(second, { ...item, ...moved, kind: 'expense' })
+
+  store.switchItem(second, false)
+  await answerNext(true)
+  await answerNext(true)
+  const { finances } = store.getView()
+  expect(finances.plannedItems.find((other) => other.id === second)).toMatchObject(moved)
+  expect(finances.accounts).toContainEqual(account)
+  expect(finances.balances).toContainEqual({ accountId: account.id, ...balance })
+})

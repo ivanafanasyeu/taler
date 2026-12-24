@@ -101,6 +101,9 @@ export function PlannedItemForm({
   const isOut = draft.kind === 'transfer' && draft.toAccountId === OUT_OF_TALER
   const hasToAmount = crossesCurrencies(draft, accounts)
   const ownCategories = categories.filter(({ kind }) => kind === draft.kind)
+  const categoryId = ownCategories.find(({ id }) =>
+    draft.kind === 'transfer' ? false : id === draft.categoryIds[draft.kind],
+  )?.id
 
   const changeKind = (kind: Draft['kind']) => {
     let { toAccountId } = draft
@@ -126,7 +129,7 @@ export function PlannedItemForm({
         fromAccountId: (usesFrom && draft.fromAccountId) || null,
         toAccountId: (usesTo && !isOut && draft.toAccountId) || null,
         toAmount: hasToAmount ? parseAmount(draft.toAmount) : null,
-        categoryId: (draft.kind !== 'transfer' && draft.categoryIds[draft.kind]) || null,
+        categoryId: categoryId ?? null,
         date: draft.date,
         repeat: draft.unit ? { unit: draft.unit, every: draft.every } : null,
         endDate: draft.unit ? draft.endDate : null,
@@ -242,7 +245,7 @@ export function PlannedItemForm({
                 { value: '', label: NO_CATEGORY },
                 ...ownCategories.map(({ id, name }) => ({ value: id, label: name })),
               ]}
-              value={draft.categoryIds[draft.kind]}
+              value={categoryId ?? ''}
               error={form.errors.categoryId}
               onChange={(event) =>
                 set({
