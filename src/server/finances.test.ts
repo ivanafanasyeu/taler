@@ -1,6 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inspect } from 'node:util'
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest'
 import type { z } from 'zod'
 import { errorSchema, errorStatus, routes, type ErrorCode, type RouteName } from '../shared/api.ts'
@@ -327,7 +328,9 @@ describe('input', () => {
     expect(code).toContain('finances.ts')
     for (const file of code) {
       const text = readFileSync(join(import.meta.dirname, file), 'utf8')
-      expect(text, file).not.toMatch(/sql\s*\.raw|\$client|\.execute\(|\.executeMultiple\(/)
+      expect(text, file).not.toMatch(
+        /sql\s*\.raw|\$client|\.execute\(|\.executeMultiple\(|\bdb\.(run|all|get|values)\(\s*['"`]/,
+      )
     }
   })
 })
@@ -411,7 +414,7 @@ describe('rates', () => {
     await addAccount()
     await finances()
     const [url, init] = fetchRates.mock.calls[0] ?? []
-    expect(url).toBe('https://api.frankfurter.dev/v2/rates?base=EUR&quotes=PLN,USD')
+    expect(url).toBe('https://api.frankfurter.dev/v2/rates?base=EUR&quotes=PLN,USD&providers=ECB')
     expect(url).toBe(RATES_URL)
     expect(Object.keys(init ?? {}).toSorted()).toEqual(['redirect', 'signal'])
   })
@@ -560,7 +563,10 @@ test('the log never holds names, amounts or bodies', async () => {
   await refused('internal', 'createPlannedItem', {}, itemInput({ name, amount, toAccountId: id }))
 
   const calls = [...logs, ...output].flatMap((spy) => spy.mock.calls as unknown[][])
-  const text = calls.flat().map(String).join('\n')
+  const text = calls
+    .flat()
+    .map((part) => inspect(part))
+    .join('\n')
   expect(text).toContain('Request failed')
   expect(text).not.toContain(name)
   expect(text).not.toContain(String(amount))

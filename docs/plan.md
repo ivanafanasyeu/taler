@@ -95,7 +95,7 @@ For example, with 10,000 today, 500 saved each month and a 3,000 vacation in mon
 
 ### Exchange rates
 
-Rates come from [Frankfurter](https://frankfurter.dev), which is free, needs no key and publishes official central bank rates. On 24 December it gave 4.435 PLN and 1.0686 USD for 1 EUR.
+Rates come from [Frankfurter](https://frankfurter.dev), which is free, needs no key and publishes official central bank rates. The app uses those of the European Central Bank. It starts with 4.435 PLN and 1.0686 USD for 1 EUR, from 24 December 2026.
 
 - When you open the app, the server checks the saved rates and fetches new ones if they are more than 7 days old. No scheduled job is needed.
 - If Frankfurter is down, the app keeps using the last saved rates and shows their date. The database starts with the rates above, so there is always one.

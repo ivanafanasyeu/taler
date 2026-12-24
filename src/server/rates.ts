@@ -12,7 +12,7 @@ const TIMEOUT = 3000
 
 const rateCurrencies = rateSchema.shape.currency.options
 
-export const RATES_URL = `https://api.frankfurter.dev/v2/rates?base=${MAIN_CURRENCY}&quotes=${rateCurrencies.join()}`
+export const RATES_URL = `https://api.frankfurter.dev/v2/rates?base=${MAIN_CURRENCY}&quotes=${rateCurrencies.join()}&providers=ECB`
 
 type RateRow = typeof rates.$inferSelect
 
