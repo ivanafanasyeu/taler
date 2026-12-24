@@ -176,7 +176,7 @@ test('an item must fit its accounts and category', async () => {
 
   for (const [field, wrong] of [
     ['fromAccountId', { ...expense, fromAccountId: UNKNOWN }],
-    ['toAccountId', { ...transfer, toAccountId: UNKNOWN, toAmount: 1 }],
+    ['toAccountId', { ...transfer, toAccountId: UNKNOWN }],
     ['categoryId', { ...expense, categoryId: UNKNOWN }],
     ['categoryId', { ...expense, categoryId: salary }],
     ['toAmount', transfer],
