@@ -5,6 +5,7 @@ import { currencies, type Currency, type IsoDate } from '../../../shared/model.t
 import { notInFuture } from '../../helpers/dates.ts'
 import { fieldErrors } from '../../helpers/fieldErrors.ts'
 import { explainAmount, parseAmount } from '../../helpers/money.ts'
+import { createMessages } from '../../hooks/useAction.ts'
 import { useForm } from '../../hooks/useForm.ts'
 import { DateField } from '../common/DateField.tsx'
 import { FormButtons } from '../common/FormButtons.tsx'
@@ -36,6 +37,7 @@ export function NewAccountForm({ store, today, onClose }: FormProps & { today: I
       await store.createAccount(value)
       onClose()
     },
+    messages: createMessages,
   })
 
   return (

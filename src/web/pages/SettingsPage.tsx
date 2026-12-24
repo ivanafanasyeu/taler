@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import type { RouteResponse } from '../../shared/api.ts'
 import { call } from '../api/client.ts'
 import { addPasskey } from '../api/passkeys.ts'
+import { today } from '../helpers/dates.ts'
+import { saveFile } from '../helpers/saveFile.ts'
 import { useAction } from '../hooks/useAction.ts'
 
 type Passkey = RouteResponse<'listPasskeys'>[number]
@@ -25,6 +27,9 @@ export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     setPasskeys((list) => list?.filter(({ id }) => id !== toDelete.id) ?? null)
     setToDelete(null)
   })
+  const exportData = useAction(async () =>
+    saveFile(`taler-export-${today()}.json`, await call('exportData')),
+  )
   const logOut = useAction(async () => {
     await call('logout')
     onLoggedOut()
@@ -37,7 +42,8 @@ export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load.run, [])
 
-  const error = load.error ?? add.error ?? logOut.error ?? logOutEverywhere.error
+  const error =
+    load.error ?? add.error ?? exportData.error ?? logOut.error ?? logOutEverywhere.error
 
   return (
     <Stack>
@@ -69,6 +75,13 @@ export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <Group>
         <Button variant="default" loading={add.busy} onClick={add.run}>
           Add a passkey
+        </Button>
+      </Group>
+
+      <Title order={2}>Your data</Title>
+      <Group>
+        <Button variant="default" loading={exportData.busy} onClick={exportData.run}>
+          Export to a file
         </Button>
       </Group>
 

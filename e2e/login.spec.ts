@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { setupCode } from './settings.ts'
 
@@ -17,10 +18,55 @@ async function addDevice(page: Page) {
   return () => client.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId })
 }
 
-test('set up, stay logged in, add a backup, log out and back in', async ({ page }) => {
+async function addFinances(page: Page) {
+  const dialog = page.getByRole('dialog')
+  const save = dialog.getByRole('button', { name: 'Save' })
+  const total = page.getByTestId('total-today')
+
+  await page.getByRole('button', { name: 'Add account' }).click()
+  await dialog.getByLabel('Name').fill('Rainy days')
+  await dialog.getByLabel('Balance').fill('1,250.50')
+  await save.click()
+  await expect(total).toHaveText('1,250.50 EUR')
+
+  await page.getByRole('button', { name: 'Add item' }).click()
+  await dialog.getByLabel('Name').fill('New bicycle')
+  await dialog.getByLabel('From account').selectOption({ label: 'Rainy days (EUR)' })
+  await dialog.getByLabel('Amount').fill('400')
+  await page.route('**/api/planned-items', (route) => route.abort(), { times: 1 })
+  await save.click()
+  await expect(dialog.getByText('This may still have been saved')).toBeVisible()
+  await expect(save).toBeFocused()
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+
+  const include = page.getByRole('switch', { name: 'Include New bicycle' })
+  const switched = page.waitForResponse((response) => response.request().method() === 'PUT')
+  await include.click({ force: true })
+  expect((await switched).ok()).toBe(true)
+
+  await page.reload()
+  await expect(total).toHaveText('1,250.50 EUR')
+  await expect(include).not.toBeChecked()
+
+  await page.getByRole('button', { name: 'Settings' }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export to a file' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^taler-export-.*\.json$/)
+  expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toMatchObject({
+    accounts: [{ name: 'Rainy days' }],
+    balances: [{ amount: 125050 }],
+    plannedItems: [{ name: 'New bicycle', enabled: false }],
+  })
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(total).toBeVisible()
+}
+
+test('set up, plan, export, add a backup, log out and back in', async ({ page }) => {
   const problems: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().includes('status of 403')) {
+    if (message.type() === 'error' && !/status of 403|ERR_FAILED/.test(message.text())) {
       problems.push(message.text())
     }
   })
@@ -35,7 +81,8 @@ test('set up, stay logged in, add a backup, log out and back in', async ({ page 
 
   await page.getByLabel('Setup code').fill(setupCode)
   await page.getByRole('button', { name: 'Create a passkey' }).click()
-  await expect(page.getByText('Nothing here yet.')).toBeVisible()
+  await expect(page.getByText('Add an account to start your forecast.')).toBeVisible()
+  await addFinances(page)
 
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
@@ -56,7 +103,7 @@ test('set up, stay logged in, add a backup, log out and back in', async ({ page 
 
   await page.getByRole('button', { name: 'Log out on all devices' }).click()
   await page.getByRole('button', { name: 'Log in with a passkey' }).click()
-  await expect(page.getByText('Nothing here yet.')).toBeVisible()
+  await expect(page.getByText('New bicycle')).toBeVisible()
 
   const stored = await page.evaluate('[localStorage.length, sessionStorage.length]')
   expect(stored).toEqual([0, 0])

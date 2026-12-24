@@ -28,6 +28,7 @@ import { fieldErrors, type FieldErrors } from '../../helpers/fieldErrors.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
 import { editableAmount, explainAmount, parseAmount } from '../../helpers/money.ts'
 import { itemKind, type ItemKind } from '../../helpers/labels.ts'
+import { createMessages } from '../../hooks/useAction.ts'
 import { useForm } from '../../hooks/useForm.ts'
 
 interface Draft {
@@ -113,6 +114,7 @@ export function PlannedItemForm({
       await (item ? store.updateItem(item.id, input) : store.createItem(input))
       onClose()
     },
+    messages: item ? undefined : createMessages,
   })
 
   const alreadyCounted = accounts.flatMap(({ id, name }) => {

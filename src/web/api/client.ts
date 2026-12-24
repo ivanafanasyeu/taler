@@ -66,5 +66,9 @@ export async function call<Name extends RouteName>(
     if (response.status === 401 && route.access === 'session') sessionEnded()
     throw new ApiFailure(failure?.error ?? 'internal', failure?.fields)
   }
-  return (route.response?.parse(await response.json()) ?? undefined) as RouteResponse<Name>
+  if (!route.response) return undefined as RouteResponse<Name>
+  const answer: unknown = await response.json().catch(() => {
+    throw new ApiFailure('offline')
+  })
+  return route.response.parse(answer) as RouteResponse<Name>
 }
