@@ -68,14 +68,16 @@ HeroUI would be the better pick if a native iOS app were certain. Even then the 
 
 ## Data and forecast rules
 
-Four tables hold your finances and exchange rates, and two more hold passkeys and sessions.
+Four tables hold your finances and exchange rates. Four more serve the login: passkeys, sessions, login challenges and rate limits. The last two are tables because server functions on Vercel do not reliably share memory.
+
+The exact fields are in `src/shared/model.ts`, the routes in `src/shared/api.ts`, and the input and output of the forecast in `src/shared/forecast.ts`.
 
 | Table | Main fields |
 | --- | --- |
 | accounts | name, currency, archived |
 | balances | account, date, amount |
 | planned\_items | name, amount, currency, from account, to account, date, repeat rule, end date, enabled |
-| rates | currency, rate to EUR, date |
+| rates | currency, how much one euro buys, date |
 
 A planned item with only a “to” account is income, with only a “from” account is spending, and with both is a transfer.
 
@@ -85,6 +87,9 @@ A planned item with only a “to” account is income, with only a “from” ac
 4. Items repeat weekly, monthly or yearly, at any interval. A monthly item on the 31st falls on the last day of shorter months.
 5. Amounts are stored as whole cents in their own currency, and converted only for display or when an item and its account use different currencies.
 6. The “what if” line is the same calculation with some items switched off or added.
+7. An account is created together with its first balance, and its only balance can't be deleted. An account has at most one balance per day.
+8. Archived accounts, and planned items that use them, are left out of the forecast.
+9. An account's currency can't be changed. An account that a planned item uses can be archived, but not deleted.
 
 For example, with 10,000 today, 500 saved each month and a 3,000 vacation in month 6, the balance after 12 months is 13,000. With the vacation switched off it is 16,000. The chart shows both lines.
 
@@ -93,7 +98,7 @@ For example, with 10,000 today, 500 saved each month and a 3,000 vacation in mon
 Rates come from [Frankfurter](https://frankfurter.dev), which is free, needs no key and publishes official central bank rates. On 24 December it gave 4.435 PLN and 1.0686 USD for 1 EUR.
 
 - When you open the app, the server checks the saved rates and fetches new ones if they are more than 7 days old. No scheduled job is needed.
-- If Frankfurter is down, the app keeps using the last saved rates and shows their date.
+- If Frankfurter is down, the app keeps using the last saved rates and shows their date. The database starts with the rates above, so there is always one.
 - The whole forecast uses today’s rate, because future rates can’t be known.
 - Another currency can be added later as one more entry in a list.
 
