@@ -26,11 +26,13 @@ pnpm install
 pnpm demo
 ```
 
+If `corepack enable` is refused, run it with `sudo`, or as administrator on Windows.
+
 The demo opens at http://localhost:5173/demo with invented data. It needs no database, login or settings, and forgets your changes when you reload.
 
 ### The full app
 
-This also starts the server, with a SQLite file as its database. You need a browser and a device that can save passkeys, for example Chrome with Touch ID or Windows Hello.
+This also starts the server, with a SQLite file as its database. Use Chrome or Firefox on a device that can save passkeys, for example with Touch ID or Windows Hello. Safari can’t stay logged in on localhost.
 
 1. Create the settings file:
 
@@ -42,7 +44,7 @@ This also starts the server, with a SQLite file as its database. You need a brow
 3. Run `pnpm dev`, and open http://localhost:5173.
 4. Enter the setup code, and save the passkey when your browser asks.
 
-Your data is in `taler.db`. Delete that file to start again, with a new setup code or the same one.
+Your data is in `taler.db`. To start again, stop the app, delete that file and run `pnpm dev`. The same setup code works again.
 
 ### Tests
 

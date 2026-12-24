@@ -162,7 +162,7 @@ The repository gets a `SECURITY.md` that states the rules every change must foll
 - **Dependencies:** a lockfile, exact versions and an audit on every pull request.
 - **Errors and logs:** a failed check refuses the request, and amounts, names and tokens are never logged.
 
-Each rule is marked as planned until code and a test exist for it.
+Each rule is marked as planned until code and a test exist for it. A rule that no test can check is marked “By hand”.
 
 ## After stage 1
 

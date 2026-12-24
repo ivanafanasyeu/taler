@@ -92,6 +92,8 @@ test('every response gets the security headers', () => {
 test('the live web app holds no server code, no database token and no demo', async () => {
   vi.stubEnv('DATABASE_URL', 'libsql://invented-database.example')
   vi.stubEnv('DATABASE_AUTH_TOKEN', 'invented-database-token')
+  vi.stubEnv('APP_ORIGIN', 'https://invented-origin.example')
+  vi.stubEnv('SETUP_CODE_HASH', 'invented-hash')
   const result = await build({
     root,
     mode: 'production',
@@ -104,6 +106,8 @@ test('the live web app holds no server code, no database token and no demo', asy
   const files = output.map((file) => String(file.type === 'chunk' ? file.code : file.source)).join()
   const modules = output.flatMap((file) => (file.type === 'chunk' ? file.moduleIds : []))
   expect(files).toContain('Log in with a passkey')
-  expect(files).not.toMatch(/invented-database|DATABASE_AUTH_TOKEN|Demo with invented data/)
+  expect(files).not.toMatch(
+    /invented-(database|origin|hash)|DATABASE_AUTH_TOKEN|Demo with invented data/,
+  )
   expect(modules.filter((id) => /src\/server|libsql|drizzle|demoFinances/.test(id))).toEqual([])
 })
