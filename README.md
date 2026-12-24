@@ -2,10 +2,11 @@
 
 A small private web app that shows how much money you will have in the future. You enter your accounts and planned income, expenses and transfers. A chart shows how your savings change, and what happens if you skip something.
 
-![The demo: a forecast chart, two charts by category, planned items and accounts](docs/demo.png)
+![The demo: a forecast chart, two charts by category and planned items](docs/demo.png)
 
 - **Forecast** of the total and of each account, for 3, 6 or 12 months, this year, or all time.
 - **What if:** switch any planned item off and compare both futures on one chart.
+- **Money put aside:** take an account out of the total and still see its own line.
 - **Categories** with your own icons and colours, and a chart of where money comes from and where it goes.
 - **Three currencies**, EUR, PLN and USD, with one total in EUR.
 - **Passkey login** for one person, and an export of all data to a file.

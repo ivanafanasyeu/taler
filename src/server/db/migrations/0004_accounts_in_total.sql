@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `in_total` integer DEFAULT true NOT NULL;

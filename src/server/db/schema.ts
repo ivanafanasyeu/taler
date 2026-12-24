@@ -35,6 +35,7 @@ export const accounts = sqliteTable('accounts', {
   id: text().primaryKey(),
   name: text().notNull(),
   currency: text().$type<Currency>().notNull(),
+  inTotal: integer({ mode: 'boolean' }).notNull().default(true),
 })
 
 export const balances = sqliteTable(

@@ -119,7 +119,7 @@ export function financeRoutes(config: AppConfig) {
   app.get(routes.exportData.path, async (c) => {
     const { rateRows, describe } = await readFinances(db)
     return c.json({
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       ...describe(rateRows),
     } satisfies RouteResponse<'exportData'>)
@@ -127,7 +127,7 @@ export function financeRoutes(config: AppConfig) {
 
   app.post(routes.createAccount.path, async (c) => {
     const { balance, ...input } = await readBody(c, routes.createAccount.body)
-    const account = { id: randomUUID(), ...input }
+    const account = { id: randomUUID(), ...input, inTotal: true }
     await db.batch([
       db.insert(accounts).values(account),
       db.insert(balances).values({ accountId: account.id, ...balance }),
@@ -137,8 +137,8 @@ export function financeRoutes(config: AppConfig) {
 
   app.put(routes.updateAccount.path, async (c) => {
     const id = readParam(c, 'id')
-    const { name } = await readBody(c, routes.updateAccount.body)
-    const [account] = await db.update(accounts).set({ name }).where(eq(accounts.id, id)).returning()
+    const change = await readBody(c, routes.updateAccount.body)
+    const [account] = await db.update(accounts).set(change).where(eq(accounts.id, id)).returning()
     if (!account) throw new Refusal('not_found')
     return c.json(account satisfies RouteResponse<'updateAccount'>)
   })

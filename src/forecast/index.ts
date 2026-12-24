@@ -104,18 +104,20 @@ export const forecast: Forecast = ({ accounts, balances, plannedItems, rates, to
     }
   }
 
-  const results = accounts.map(({ id, currency }) => {
+  const results = accounts.map(({ id, currency, inTotal }) => {
     let amount = 0
     return {
       accountId: id,
       currency,
+      inTotal,
       amounts: findLine(id).changes.map((change) => (amount += change)),
     }
   })
 
+  const counted = results.filter(({ inTotal }) => inTotal)
   const total = Array.from({ length }, (_, index) => {
     const sums = new Map<Currency, Cents>()
-    for (const { currency, amounts } of results) {
+    for (const { currency, amounts } of counted) {
       sums.set(currency, (sums.get(currency) ?? 0) + (amounts[index] ?? 0))
     }
     return totalInMain(sums)

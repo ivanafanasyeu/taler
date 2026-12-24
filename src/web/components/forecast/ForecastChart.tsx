@@ -1,10 +1,13 @@
 import dayjs from 'dayjs'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Box } from '@mantine/core'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import uPlot from 'uplot'
 import { createConverter } from '../../../forecast/money.ts'
 import { MAIN_CURRENCY } from '../../../shared/model.ts'
+import { amountScale } from '../../helpers/amountScale.ts'
 import type { Outlook } from '../../helpers/outlook.ts'
 import type { LineColors } from '../../hooks/useLineColors.ts'
+import { ChartTooltip, type ChartPoint } from './ChartTooltip.tsx'
 
 const HEIGHT = 300
 const MONTH = 28 * 24 * 60 * 60
@@ -50,6 +53,12 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
       : []),
     { data: total.amounts, series: { stroke: colors.total, width: 2.5 } },
   ]
+  const amounts = lines.flatMap(({ data }) => units(data))
+  const marks = amountScale(
+    amounts.reduce((a, b) => Math.min(a, b)),
+    amounts.reduce((a, b) => Math.max(a, b)),
+  )
+  const labels = marks.map((mark) => wholeUnits.format(mark))
   return new uPlot(
     {
       width: element.clientWidth,
@@ -57,7 +66,7 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
       tzDate: (time) => uPlot.tzDate(new Date(time * 1000), 'UTC'),
       legend: { show: false },
       cursor: { y: false, drag: { x: false, y: false }, points: { size: 8 } },
-      scales: { x: { time: true } },
+      scales: { x: { time: true }, y: { range: [marks[0] ?? 0, marks.at(-1) ?? 1] } },
       axes: [
         {
           ...axis,
@@ -66,40 +75,54 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
         },
         {
           ...axis,
-          size: 64,
-          values: (_, amounts) => amounts.map((amount) => wholeUnits.format(amount)),
+          size: 16 + 7.5 * Math.max(...labels.map(({ length }) => length)),
+          splits: () => marks,
+          values: () => labels,
         },
       ],
       series: [
         {},
         ...lines.map(({ series }) => ({ ...series, points: { show: days.length === 1 } })),
       ],
-      hooks: { setCursor: [(chart) => onPoint(chart.cursor.idx ?? null)] },
+      hooks: {
+        setCursor: [
+          (chart) => {
+            const day = chart.cursor.idx ?? null
+            const left = chart.over.offsetLeft + chart.valToPos(chart.data[0][day ?? 0] ?? 0, 'x')
+            onPoint(day === null ? null : { day, left, width: chart.width })
+          },
+        ],
+      },
     },
     [days.map(seconds), ...lines.map(({ data }) => units(data))],
     element,
   )
 }
 
-type PointHandler = (day: number | null) => void
+type PointHandler = (point: ChartPoint | null) => void
 
 interface ForecastChartProps {
   outlook: Outlook
   colors: LineColors
   day: number
   describeDay: (day: number) => string
-  onPoint: PointHandler
+  onPoint: (day: number | null) => void
 }
 
 export function ForecastChart({ outlook, colors, day, describeDay, onPoint }: ForecastChartProps) {
   const element = useRef<HTMLDivElement>(null)
   const chart = useRef<uPlot | null>(null)
   const colorKey = JSON.stringify(colors)
+  const [point, setPoint] = useState<ChartPoint | null>(null)
 
   useEffect(() => {
     const parent = element.current
     if (!parent) return
-    const plot = draw(parent, outlook, JSON.parse(colorKey) as LineColors, onPoint)
+    const showPoint: PointHandler = (next) => {
+      setPoint((now) => (now?.day === next?.day && now?.left === next?.left ? now : next))
+      onPoint(next?.day ?? null)
+    }
+    const plot = draw(parent, outlook, JSON.parse(colorKey) as LineColors, showPoint)
     chart.current = plot
 
     const followFinger = (event: PointerEvent) => {
@@ -117,12 +140,15 @@ export function ForecastChart({ outlook, colors, day, describeDay, onPoint }: Fo
     return () => {
       resize.disconnect()
       plot.destroy()
-      onPoint(null)
+      showPoint(null)
     }
   }, [outlook, colorKey, onPoint])
 
+  const hidePoint = () => chart.current?.setCursor({ left: -10, top: -10 })
+
   const last = outlook.days.length - 1
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') hidePoint()
     const target = {
       ArrowLeft: day - 1,
       ArrowDown: day - 1,
@@ -142,18 +168,24 @@ export function ForecastChart({ outlook, colors, day, describeDay, onPoint }: Fo
   }
 
   return (
-    <div
-      ref={element}
-      role="slider"
-      tabIndex={0}
-      aria-label="Day on the forecast chart, in euros"
-      aria-valuemin={0}
-      aria-valuemax={last}
-      aria-valuenow={day}
-      aria-valuetext={describeDay(day)}
-      onKeyDown={onKeyDown}
-      className="mantine-focus-auto"
-      style={{ minHeight: HEIGHT }}
-    />
+    <Box pos="relative">
+      <div
+        ref={element}
+        role="slider"
+        tabIndex={0}
+        aria-label="Day on the forecast chart, in euros"
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={day}
+        aria-valuetext={describeDay(day)}
+        onKeyDown={onKeyDown}
+        onBlur={hidePoint}
+        className="mantine-focus-auto"
+        style={{ minHeight: HEIGHT }}
+      />
+      {point && point.day <= last && (
+        <ChartTooltip point={point} outlook={outlook} colors={colors} />
+      )}
+    </Box>
   )
 }

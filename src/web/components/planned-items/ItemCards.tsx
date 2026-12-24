@@ -1,13 +1,13 @@
 import { Card, Group, Stack, Text } from '@mantine/core'
 import { showDate } from '../../helpers/dates.ts'
 import { showItemAccounts, showRepeat } from '../../helpers/labels.ts'
-import { EditItemButton } from './EditItemButton.tsx'
 import { ItemAmount } from './ItemAmount.tsx'
 import { ItemCategory } from './ItemCategory.tsx'
+import { ItemMenu } from './ItemMenu.tsx'
 import { ItemSwitch } from './ItemSwitch.tsx'
 import { type ItemListProps, inkOf } from './ItemTable.tsx'
 
-export function ItemCards({ store, accounts, categories, items, onEdit }: ItemListProps) {
+export function ItemCards({ store, accounts, categories, items, onEdit, onDelete }: ItemListProps) {
   return (
     <Stack
       component="ul"
@@ -37,7 +37,7 @@ export function ItemCards({ store, accounts, categories, items, onEdit }: ItemLi
                   <br />
                   {showItemAccounts(item, accounts)}
                 </Text>
-                <EditItemButton item={item} onEdit={onEdit} />
+                <ItemMenu item={item} onEdit={onEdit} onDelete={onDelete} />
               </Group>
             </Stack>
           </Group>

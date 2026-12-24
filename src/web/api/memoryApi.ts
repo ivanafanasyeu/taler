@@ -47,7 +47,7 @@ export function createMemoryApi(start: Finances): FinancesApi {
 
     createAccount: async (body) => {
       const { balance, ...fields } = check(routes.createAccount.body, body)
-      const account = { id: crypto.randomUUID(), ...fields }
+      const account = { id: crypto.randomUUID(), ...fields, inTotal: true }
       data.accounts.push(account)
       data.balances.push({ accountId: account.id, ...balance })
       return { ...account }

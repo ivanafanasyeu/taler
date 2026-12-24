@@ -15,13 +15,13 @@ test('add an account, a category and items, then switch one off', async ({ page 
   expect(response?.headers()['content-security-policy']).toContain("default-src 'none'")
   const dialog = page.getByRole('dialog')
 
+  await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Add account' }).click()
   await dialog.getByLabel('Name').fill('Spare money')
   await dialog.getByLabel('Balance').fill('1,250.50')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Spare money' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Add expense category' }).click()
   await dialog.getByLabel('Name').fill('Cycling')
   await dialog.getByRole('radio', { name: 'Dots' }).focus()
@@ -58,7 +58,8 @@ test('add an account, a category and items, then switch one off', async ({ page 
   await dialog.getByRole('button', { name: 'Save' }).click()
   const transfer = page.getByRole('row', { name: 'Money for a trip' })
   await expect(transfer).toContainText('100 EUR→ 440 PLN')
-  await transfer.getByRole('button', { name: 'Edit' }).click()
+  await transfer.getByRole('button', { name: 'Edit or delete' }).click()
+  await page.getByRole('menuitem', { name: 'Edit' }).click()
   await dialog.getByLabel('To account').selectOption({ label: 'Out of taler, such as cash' })
   await expect(dialog.getByLabel('Arrives')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Save' }).click()
@@ -69,6 +70,26 @@ test('add an account, a category and items, then switch one off', async ({ page 
   await page.getByRole('switch', { name: 'Include New bicycle' }).click({ force: true })
   await expect(secondLine).toBeVisible()
   await expect(expenses.getByText('Cycling')).toHaveCount(0)
+
+  const total = page.getByTestId('total-today')
+  await expect(total).toContainText('~')
+  await page.getByRole('switch', { name: 'Count Travel in the total' }).click({ force: true })
+  await expect(total).toHaveText('12,591 EUR')
+
+  const rows = page.getByRole('row')
+  await expect(rows).toHaveCount(11)
+  await page.getByRole('button', { name: 'Page 2' }).click()
+  await expect(rows.filter({ hasText: 'New bicycle' })).toHaveCount(0)
+  await page.getByText('Past', { exact: true }).click()
+  await rows.getByRole('button', { name: 'Edit or delete Bicycle repair' }).click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.getByText('No past items.')).toBeVisible()
+
+  const chart = page.getByRole('slider')
+  await chart.focus()
+  await page.keyboard.press('Home')
+  await expect(page.getByTestId('chart-tooltip')).toContainText('Spare money')
 
   const stored = await page.evaluate(`Promise.all([
     localStorage.length,
