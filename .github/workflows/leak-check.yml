@@ -33,10 +33,10 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Test the hooks
-        run: npm run test:hooks
+        run: scripts/leak-check.test.sh
 
       - name: Test the workflow rules
-        run: npm run test:workflows
+        run: scripts/workflows.test.sh
 
       - name: Check the whole history
-        run: npm run leak-check
+        run: scripts/leak-check.sh all

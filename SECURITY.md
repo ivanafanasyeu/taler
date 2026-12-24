@@ -49,7 +49,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | Rule | OWASP | Status |
 | --- | --- | --- |
 | A content security policy allows scripts and connections only from the app itself, and no page may embed the app. Inline styles are allowed, because Mantine needs them | A02, A05 | Planned |
-| Data is never inserted as raw HTML. `dangerouslySetInnerHTML`, `eval` and `innerHTML` are lint errors | A05 | Planned |
+| Data is never inserted as raw HTML. `dangerouslySetInnerHTML`, `eval` and `innerHTML` are lint errors | A05 | In place |
 | No token, balance or transaction is kept in `localStorage`, `sessionStorage` or a service worker cache | A04 | Planned |
 | Every request that changes data must come from the app's own address, checked on the server through the `Origin` header | A01 | Planned |
 | Responses with personal data are sent with `Cache-Control: no-store` | A04 | Planned |
@@ -60,8 +60,8 @@ There is one user. Anyone else who reaches the server must see nothing except th
 
 | Rule | OWASP | Status |
 | --- | --- | --- |
-| The lockfile is committed, versions are exact, and CI installs only from the lockfile | A03 | Planned |
-| Dependencies are audited on every pull request | A03 | Planned |
+| The lockfile is committed, versions are exact, and CI installs only from the lockfile | A03 | In place |
+| Dependencies are audited on every pull request | A03 | In place |
 | GitHub Actions are pinned to a full commit, and workflows get read-only access by default | A03, A08 | In place |
 
 ## Errors and logs
