@@ -10,12 +10,14 @@ import {
   Text,
   Title,
 } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { RouteResponse } from '../shared/api.ts'
 import { call, onSessionEnded } from './api.ts'
 import { LoginScreen, SetupScreen } from './LoginScreens.tsx'
 import { Settings } from './Settings.tsx'
 import { useAction } from './useAction.ts'
+
+const Demo = lazy(async () => ({ default: (await import('./Demo.tsx')).Demo }))
 
 type SessionState = RouteResponse<'getSession'>['state']
 
@@ -46,6 +48,14 @@ function Home({ onLoggedOut }: { onLoggedOut: () => void }) {
   )
 }
 
+function Loading() {
+  return (
+    <Center h="100dvh">
+      <Loader />
+    </Center>
+  )
+}
+
 function Start() {
   const [state, setState] = useState<SessionState | null>(null)
   const load = useAction(async () => setState((await call('getSession')).state))
@@ -60,11 +70,7 @@ function Start() {
   if (state === 'out') return <LoginScreen onDone={() => setState('in')} />
   if (state === 'setup') return <SetupScreen onDone={() => setState('in')} />
   if (!load.error) {
-    return (
-      <Center h="100dvh">
-        <Loader />
-      </Center>
-    )
+    return <Loading />
   }
   return (
     <Container size="xs" py="xl">
@@ -79,7 +85,9 @@ function Start() {
 export function App() {
   return (
     <MantineProvider defaultColorScheme="auto">
-      <Start />
+      <Suspense fallback={<Loading />}>
+        {/^\/demo\/?$/.test(location.pathname) ? <Demo /> : <Start />}
+      </Suspense>
     </MantineProvider>
   )
 }

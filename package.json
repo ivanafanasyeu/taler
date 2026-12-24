@@ -27,13 +27,16 @@
   "dependencies": {
     "@libsql/client": "0.18.0",
     "@mantine/core": "9.9.1",
+    "@mantine/dates": "9.9.1",
     "@mantine/hooks": "9.9.1",
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
+    "dayjs": "1.11.23",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "uplot": "1.6.32",
     "zod": "4.6.7"
   },
   "devDependencies": {
