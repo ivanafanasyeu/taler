@@ -88,3 +88,20 @@ test('a switch keeps what another device changed in the meantime', async () => {
   const now = (await memory.getFinances()).plannedItems.find((other) => other.id === id)
   expect(now).toMatchObject({ amount: 99_900, enabled: false })
 })
+
+test('deleting a category keeps its items, also while one of them is being switched', async () => {
+  const { store, answerNext, ids, shown } = await setUp()
+  const [id = ''] = ids
+  const categoryOf = () =>
+    store.getView().finances.plannedItems.find((item) => item.id === id)?.categoryId
+  const categoryId = categoryOf()
+  expect(categoryId).toBeTruthy()
+
+  store.switchItem(id, false)
+  const deleted = store.deleteCategory(categoryId!)
+  await answerNext(true)
+  await deleted
+  expect(categoryOf()).toBeNull()
+  expect(shown(id)).toBe(false)
+  expect(store.getView().failedSwitches).toEqual([])
+})

@@ -32,7 +32,7 @@ const sort = (finances: Finances): Finances => ({
   ),
 })
 
-/** An answer for an item can arrive after its category is gone. */
+/** The server clears a deleted category from its items without sending them again. */
 const dropMissingCategories = (finances: Finances): Finances => {
   const known = new Set(finances.categories.map(({ id }) => id))
   return {
@@ -194,7 +194,9 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       const category = await write(() => api.updateCategory(id, { name, icon, color }))
       update({ categories: saved.categories.map((other) => (other.id === id ? category : other)) })
     },
+    /** Waits for changes of items, which would be refused if they still name the category. */
     deleteCategory: async (id: Id) => {
+      await Promise.all(queues.values())
       await write(() => api.deleteCategory(id))
       update({ categories: saved.categories.filter((category) => category.id !== id) })
     },
