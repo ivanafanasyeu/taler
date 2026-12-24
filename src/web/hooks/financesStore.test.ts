@@ -121,9 +121,16 @@ test('an account and a category from another device arrive while a change is bei
   const moved = { fromAccountId: account.id, toAccountId: null, categoryId: category.id }
   await memory.updatePlannedItem(second, { ...item, ...moved, kind: 'expense' })
 
+  const unknown: unknown[] = []
+  store.subscribe(() => {
+    const { accounts, plannedItems: shownItems } = store.getView().finances
+    const known = new Set([null, ...accounts.map(({ id }) => id)])
+    unknown.push(...shownItems.filter((shownItem) => !known.has(shownItem.fromAccountId)))
+  })
   store.switchItem(second, false)
   await answerNext(true)
   await answerNext(true)
+  expect(unknown).toEqual([])
   const { finances } = store.getView()
   expect(finances.plannedItems.find((other) => other.id === second)).toMatchObject(moved)
   expect(finances.accounts).toContainEqual(account)
