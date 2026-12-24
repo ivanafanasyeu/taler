@@ -19,6 +19,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
+    "test:e2e": "vite build && playwright test",
     "leak-check": "scripts/leak-check.sh all",
     "test:hooks": "scripts/leak-check.test.sh",
     "test:workflows": "scripts/workflows.test.sh"
@@ -27,6 +28,7 @@
     "@libsql/client": "0.18.0",
     "@mantine/core": "9.9.1",
     "@mantine/hooks": "9.9.1",
+    "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.5",
@@ -36,6 +38,7 @@
   },
   "devDependencies": {
     "@hono/node-server": "2.1.13",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
