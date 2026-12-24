@@ -49,9 +49,6 @@ export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       <Title order={2}>Passkeys</Title>
       {error && <Alert color="red">{error}</Alert>}
       {load.busy && <Loader />}
-      {passkeys?.length === 1 && (
-        <Alert color="yellow">Add a second passkey as a backup, in case you lose this one.</Alert>
-      )}
       {passkeys?.map((passkey) => (
         <Card key={passkey.id} withBorder>
           <Group justify="space-between">

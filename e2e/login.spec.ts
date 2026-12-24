@@ -84,7 +84,7 @@ async function addFinances(page: Page) {
   await expect(page.getByRole('row', { name: 'New bicycle' })).toContainText('No category')
 }
 
-test('set up, plan, export, add a backup, log out and back in', async ({ page }) => {
+test('set up, plan, export, add a passkey, log out and back in', async ({ page }) => {
   const problems: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error' && !/status of 403|ERR_FAILED/.test(message.text())) {
@@ -107,7 +107,7 @@ test('set up, plan, export, add a backup, log out and back in', async ({ page })
 
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
-  await expect(page.getByText('Add a second passkey as a backup')).toBeVisible()
+  await expect(page.getByText('Not used to log in yet')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Add a passkey' }).click()
@@ -120,7 +120,7 @@ test('set up, plan, export, add a backup, log out and back in', async ({ page })
 
   await page.getByRole('button', { name: 'Delete' }).first().click()
   await page.getByRole('button', { name: 'Delete passkey' }).click()
-  await expect(page.getByText('Add a second passkey as a backup')).toBeVisible()
+  await expect(page.getByText('Not used to log in yet')).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Log out on all devices' }).click()
   await page.getByRole('button', { name: 'Log in with a passkey' }).click()
