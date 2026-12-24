@@ -26,8 +26,9 @@ A private, single-user app that forecasts savings from planned transactions. The
 
 - `pnpm typecheck`, `pnpm format:check`, `pnpm lint`, `pnpm test` and `pnpm test:e2e` run on every pull request. The last one builds the app and needs Chrome.
 - `pnpm format` formats the code.
+- `pnpm demo` opens the app with invented data. The production build has no demo.
 - `pnpm db:generate` writes a migration after a change in `src/server/db/schema.ts`. Deploying runs new migrations.
-- Vercel deploys only `main` by itself. Ask the owner for a preview when a change affects hosting, the database or login.
+- Vercel deploys only `main` by itself. Test locally. Ask for a preview only when a change could harm the owner's real data.
 - `pnpm test:hooks` tests the git hooks.
 - `pnpm leak-check` checks the whole history.
 - `pnpm test:workflows` checks that GitHub Actions are pinned and read-only.

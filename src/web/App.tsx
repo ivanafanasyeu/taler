@@ -10,7 +10,11 @@ import { LoginPage } from './pages/LoginPage.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx'
 import { SetupPage } from './pages/SetupPage.tsx'
 
-const DemoPage = lazy(async () => ({ default: (await import('./pages/DemoPage.tsx')).DemoPage }))
+// Vite drops the demo from the production build, so the live app has none.
+const DemoPage =
+  import.meta.env.MODE === 'production'
+    ? null
+    : lazy(async () => ({ default: (await import('./pages/DemoPage.tsx')).DemoPage }))
 
 type SessionState = RouteResponse<'getSession'>['state']
 
@@ -50,7 +54,7 @@ export function App() {
   return (
     <MantineProvider defaultColorScheme="auto">
       <Suspense fallback={<LoadingScreen />}>
-        {/^\/demo\/?$/.test(location.pathname) ? <DemoPage /> : <Start />}
+        {DemoPage && /^\/demo\/?$/.test(location.pathname) ? <DemoPage /> : <Start />}
       </Suspense>
     </MantineProvider>
   )
