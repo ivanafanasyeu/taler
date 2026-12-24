@@ -9,6 +9,7 @@ import {
 } from '../../shared/model.ts'
 import { forecast, rangeEnd } from '../../forecast/index.ts'
 import { createConverter } from '../../forecast/money.ts'
+import { chartDays } from './chartDays.ts'
 import { formatAmount, formatConverted, formatEuros } from './money.ts'
 
 interface TotalLine {
@@ -35,6 +36,8 @@ export function buildOutlook(finances: Finances, range: ChartRange, today: IsoDa
   const { accounts, plannedItems, rates } = finances
   const until = rangeEnd(range, plannedItems, today)
   const { days, accounts: lines, total } = forecast({ ...finances, today, until })
+  const shown = chartDays(days)
+  const pick = (amounts: Cents[]) => shown.map((index) => amounts[index] ?? 0)
   const isConverted = accounts.some(
     ({ currency, inTotal }) => inTotal && currency !== MAIN_CURRENCY,
   )
@@ -42,14 +45,17 @@ export function buildOutlook(finances: Finances, range: ChartRange, today: IsoDa
   const anyOff = plannedItems.some((item) => !item.enabled)
 
   return {
-    days,
-    total: { amounts: total, isConverted },
+    days: shown.map((index) => days[index] ?? today),
+    total: { amounts: pick(total), isConverted },
     everythingOn: anyOff
-      ? { amounts: forecast({ ...finances, plannedItems: allOn, today, until }).total, isConverted }
+      ? {
+          amounts: pick(forecast({ ...finances, plannedItems: allOn, today, until }).total),
+          isConverted,
+        }
       : null,
     accounts: accounts.map((account) => ({
       account,
-      amounts: lines.find(({ accountId }) => accountId === account.id)?.amounts ?? [],
+      amounts: pick(lines.find(({ accountId }) => accountId === account.id)?.amounts ?? []),
     })),
     leftOut: accounts.filter(({ inTotal }) => !inTotal).map(({ name }) => name),
     usedRates: rates.filter((rate) => accounts.some(({ currency }) => currency === rate.currency)),

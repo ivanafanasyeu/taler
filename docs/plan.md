@@ -110,7 +110,7 @@ Rates come from [Frankfurter](https://frankfurter.dev), which is free, needs no 
 
 ### Chart ranges
 
-The buttons are 3 months, 6 months, 12 months, this year and all. The chart opens on 12 months.
+The buttons are 3 months, 6 months, 12 months, this year and all. The chart opens on 12 months. It has a point for every day up to 6 months, for the end of every week up to 2 years, and for the end of every month beyond that. The first and last day are always there.
 
 “All” runs to the last date in your planned items, and to at least 12 months from today. An item that repeats forever has no last date, so it does not stretch the chart by itself.
 

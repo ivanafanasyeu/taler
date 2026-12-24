@@ -10,8 +10,12 @@ import type { LineColors } from '../../hooks/useLineColors.ts'
 import { ChartTooltip, type ChartPoint } from './ChartTooltip.tsx'
 
 const HEIGHT = 300
-const MONTH = 28 * 24 * 60 * 60
-const YEAR = 365 * 24 * 60 * 60
+const DAY = 24 * 60 * 60
+const MONTH = 28 * DAY
+const YEAR = 365 * DAY
+const DATE_STEPS = [1, 2, 3, 5, 7, 10, 15, 30, 60, 90, 120, 180, 365, 730, 1825, 3650].map(
+  (days) => days * DAY,
+)
 const seconds = (day: string) => Date.parse(`${day}T00:00:00Z`) / 1000
 const isoDay = (time: number) => new Date(time * 1000).toISOString().slice(0, 10)
 const wholeUnits = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 })
@@ -58,6 +62,9 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
     amounts.reduce((a, b) => Math.min(a, b)),
     amounts.reduce((a, b) => Math.max(a, b)),
   )
+  const times = days.map(seconds)
+  const margin = times.length === 1 ? DAY : 0
+  const dateRange: uPlot.Range.MinMax = [(times[0] ?? 0) - margin, (times.at(-1) ?? 0) + margin]
   const labels = marks.map((mark) => wholeUnits.format(mark))
   return new uPlot(
     {
@@ -66,11 +73,18 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
       tzDate: (time) => uPlot.tzDate(new Date(time * 1000), 'UTC'),
       legend: { show: false },
       cursor: { y: false, drag: { x: false, y: false }, points: { size: 8 } },
-      scales: { x: { time: true }, y: { range: [marks[0] ?? 0, marks.at(-1) ?? 1] } },
+      scales: {
+        x: {
+          time: true,
+          range: () => dateRange,
+        },
+        y: { range: [marks[0] ?? 0, marks.at(-1) ?? 1] },
+      },
       axes: [
         {
           ...axis,
           space: 56,
+          incrs: DATE_STEPS,
           values: (_, times, __, ___, step) => dateLabels(times, step),
         },
         {
@@ -94,7 +108,7 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
         ],
       },
     },
-    [days.map(seconds), ...lines.map(({ data }) => units(data))],
+    [times, ...lines.map(({ data }) => units(data))],
     element,
   )
 }
@@ -149,13 +163,14 @@ export function ForecastChart({ outlook, colors, day, describeDay, onPoint }: Fo
   const last = outlook.days.length - 1
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') hidePoint()
+    const page = Math.ceil(outlook.days.length / 12)
     const target = {
       ArrowLeft: day - 1,
       ArrowDown: day - 1,
       ArrowRight: day + 1,
       ArrowUp: day + 1,
-      PageDown: day - 30,
-      PageUp: day + 30,
+      PageDown: day - page,
+      PageUp: day + page,
       Home: 0,
       End: last,
     }[event.key]
