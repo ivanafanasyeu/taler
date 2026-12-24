@@ -11,6 +11,7 @@ A private, single-user app that forecasts savings from planned transactions. The
 - Never use `--no-verify`, and never weaken `scripts/leak-check.sh` to get a commit through. If a check stops you, fix the cause or ask.
 - Money is whole cents in the item's own currency. No floating point arithmetic on amounts except when converting with an exchange rate, then round once.
 - The forecast is pure code: no network, no database, and today's date is passed in.
+- Few tests: the main flows, the money calculations and what `SECURITY.md` relies on. Not every detail.
 - No code comments, except for a rule that the code, names and types cannot show.
 - Shared types and the API contract change in their own pull request, before the work that depends on them.
 
