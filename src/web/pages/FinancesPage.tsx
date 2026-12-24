@@ -25,7 +25,7 @@ export function FinancesPage({ store, onOpenAccounts }: FinancesPageProps) {
   )
   const [range, setRange] = useState<ChartRange>('12m')
   const today = useToday()
-  useOnReturn(store.refresh)
+  useOnReturn(store.refreshIfOld)
   const outlook = useMemo(() => buildOutlook(finances, range, today), [finances, range, today])
   const spread = useMemo(() => buildSpread(finances, range, today), [finances, range, today])
 
