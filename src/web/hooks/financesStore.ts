@@ -54,7 +54,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     failedSwitches: [],
     lineSlots: assignSlots(new Map(), saved),
   }
-  const failed = new Set<Id>()
+  const failed = new Map<Id, boolean>()
   const wanted = new Map<Id, boolean>()
   const switching = new Set<Id>()
   const queues = new Map<Id, Promise<unknown>>()
@@ -101,6 +101,10 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     const isQuiet = running === 0
     const latest = await api.getFinances()
     if (isQuiet && started === before) {
+      // Only the answer was lost, and the switch was saved after all.
+      for (const { id, enabled } of latest.plannedItems) {
+        if (failed.get(id) === enabled) failed.delete(id)
+      }
       update(latest)
     } else {
       addUnknown(latest)
@@ -165,7 +169,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
         unsure = false
       } catch {
         if (wanted.get(id) === enabled) {
-          failed.add(id)
+          failed.set(id, enabled)
           return
         }
         // The failed request may still have reached the server, so the new choice is always sent.
