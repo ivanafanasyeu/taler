@@ -26,6 +26,8 @@ export interface Outlook {
   total: TotalLine
   everythingOn: TotalLine | null
   accounts: AccountLine[]
+  /** The names of the accounts the total leaves out. */
+  leftOut: string[]
   usedRates: Rate[]
 }
 
@@ -33,7 +35,9 @@ export function buildOutlook(finances: Finances, range: ChartRange, today: IsoDa
   const { accounts, plannedItems, rates } = finances
   const until = rangeEnd(range, plannedItems, today)
   const { days, accounts: lines, total } = forecast({ ...finances, today, until })
-  const isConverted = accounts.some(({ currency }) => currency !== MAIN_CURRENCY)
+  const isConverted = accounts.some(
+    ({ currency, inTotal }) => inTotal && currency !== MAIN_CURRENCY,
+  )
   const allOn = plannedItems.map((item) => ({ ...item, enabled: true }))
   const anyOff = plannedItems.some((item) => !item.enabled)
 
@@ -47,6 +51,7 @@ export function buildOutlook(finances: Finances, range: ChartRange, today: IsoDa
       account,
       amounts: lines.find(({ accountId }) => accountId === account.id)?.amounts ?? [],
     })),
+    leftOut: accounts.filter(({ inTotal }) => !inTotal).map(({ name }) => name),
     usedRates: rates.filter((rate) => accounts.some(({ currency }) => currency === rate.currency)),
   }
 }

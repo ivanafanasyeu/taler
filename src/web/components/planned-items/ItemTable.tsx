@@ -2,23 +2,34 @@ import { Table } from '@mantine/core'
 import type { Account, Category, PlannedItem } from '../../../shared/model.ts'
 import { showDate } from '../../helpers/dates.ts'
 import { showItemAccounts, showRepeat } from '../../helpers/labels.ts'
+import type { DateOrder } from '../../helpers/itemList.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
-import { EditItemButton } from './EditItemButton.tsx'
 import { ItemAmount } from './ItemAmount.tsx'
 import { ItemCategory } from './ItemCategory.tsx'
+import { ItemMenu, type ItemActions } from './ItemMenu.tsx'
 import { ItemSwitch } from './ItemSwitch.tsx'
+import { OrderButton } from './OrderButton.tsx'
 
-export interface ItemListProps {
+export interface ItemListProps extends ItemActions {
   store: FinancesStore
   accounts: Account[]
   categories: Category[]
   items: PlannedItem[]
-  onEdit: (item: PlannedItem) => void
+  order: DateOrder
+  onTurnAround: () => void
 }
 
 export const inkOf = (item: PlannedItem) => (item.enabled ? undefined : 'dimmed')
 
-export function ItemTable({ store, accounts, categories, items, onEdit }: ItemListProps) {
+export function ItemTable({
+  store,
+  accounts,
+  categories,
+  items,
+  order,
+  onTurnAround,
+  ...actions
+}: ItemListProps) {
   return (
     <Table verticalSpacing="sm" aria-labelledby="items-title">
       <Table.Thead>
@@ -26,10 +37,14 @@ export function ItemTable({ store, accounts, categories, items, onEdit }: ItemLi
           <Table.Th>On</Table.Th>
           <Table.Th>Name</Table.Th>
           <Table.Th ta="right">Amount</Table.Th>
-          <Table.Th>Date</Table.Th>
+          <Table.Th aria-sort={order === 'newest' ? 'descending' : 'ascending'}>
+            <OrderButton order={order} onClick={onTurnAround}>
+              Date
+            </OrderButton>
+          </Table.Th>
           <Table.Th>Repeat</Table.Th>
           <Table.Th>Accounts</Table.Th>
-          <Table.Th aria-label="Edit" />
+          <Table.Th aria-label="Actions" />
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
@@ -51,7 +66,7 @@ export function ItemTable({ store, accounts, categories, items, onEdit }: ItemLi
               {showItemAccounts(item, accounts)}
             </Table.Td>
             <Table.Td>
-              <EditItemButton item={item} onEdit={onEdit} />
+              <ItemMenu item={item} {...actions} />
             </Table.Td>
           </Table.Tr>
         ))}

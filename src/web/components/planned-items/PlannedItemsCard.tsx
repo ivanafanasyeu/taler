@@ -1,12 +1,44 @@
-import { Button, Card, Group, Stack, Text, Title } from '@mantine/core'
+import {
+  Box,
+  Button,
+  Card,
+  Group,
+  Pagination,
+  SegmentedControl,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core'
 import { useRef, useState } from 'react'
-import type { Account, Balance, Category, IsoDate, PlannedItem } from '../../../shared/model.ts'
+import type { Account, Balance, Category, Id, IsoDate, PlannedItem } from '../../../shared/model.ts'
+import {
+  listItems,
+  openPage,
+  pageWith,
+  type DateOrder,
+  type ItemFilter,
+} from '../../helpers/itemList.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
 import { useIsPhone } from '../../hooks/useIsPhone.ts'
+import { DeleteQuestion } from '../common/DeleteQuestion.tsx'
 import { Dialog } from '../common/Dialog.tsx'
 import { ItemCards } from './ItemCards.tsx'
 import { ItemTable } from './ItemTable.tsx'
+import { OrderButton } from './OrderButton.tsx'
 import { PlannedItemForm } from './PlannedItemForm.tsx'
+
+const filters: { value: ItemFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'past', label: 'Past' },
+]
+
+const controlLabels = {
+  first: 'First page',
+  previous: 'Previous page',
+  next: 'Next page',
+  last: 'Last page',
+}
 
 interface PlannedItemsCardProps {
   store: FinancesStore
@@ -17,6 +49,8 @@ interface PlannedItemsCardProps {
   today: IsoDate
 }
 
+type OpenDialog = { action: 'add' } | { action: 'edit' | 'delete'; item: PlannedItem }
+
 export function PlannedItemsCard({
   store,
   accounts,
@@ -25,11 +59,29 @@ export function PlannedItemsCard({
   items,
   today,
 }: PlannedItemsCardProps) {
-  const [open, setOpen] = useState<{ item: PlannedItem | null } | null>(null)
+  const [open, setOpen] = useState<OpenDialog | null>(null)
   const close = () => setOpen(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const isPhone = useIsPhone()
   const List = isPhone ? ItemCards : ItemTable
+
+  const [filter, setFilter] = useState<ItemFilter>('all')
+  const [order, setOrder] = useState<DateOrder>('newest')
+  const [wantedPage, setWantedPage] = useState(1)
+  const listed = listItems(items, filter, order, today)
+  const { page, pages, shown } = openPage(listed, wantedPage)
+
+  const turnAround = () => {
+    setOrder(order === 'newest' ? 'oldest' : 'newest')
+    setWantedPage(1)
+  }
+
+  const showNewItem = (id: Id) => {
+    const latest = store.getView().finances.plannedItems
+    const ownPage = pageWith(listItems(latest, filter, order, today), id)
+    if (ownPage === null) setFilter('all')
+    setWantedPage(ownPage ?? pageWith(listItems(latest, 'all', order, today), id) ?? 1)
+  }
 
   return (
     <Card withBorder component="section" aria-labelledby="items-title">
@@ -42,7 +94,7 @@ export function PlannedItemsCard({
             ref={addButton}
             variant="light"
             disabled={accounts.length === 0}
-            onClick={() => setOpen({ item: null })}
+            onClick={() => setOpen({ action: 'add' })}
           >
             Add item
           </Button>
@@ -54,30 +106,83 @@ export function PlannedItemsCard({
               : 'Nothing planned yet.'}
           </Text>
         ) : (
-          <List
-            store={store}
-            accounts={accounts}
-            categories={categories}
-            items={items}
-            onEdit={(item) => setOpen({ item })}
-          />
+          <>
+            <Group justify="space-between" gap="xs">
+              <SegmentedControl
+                aria-label="Which planned items"
+                data={filters}
+                value={filter}
+                onChange={(value) => {
+                  setFilter(value)
+                  setWantedPage(1)
+                }}
+              />
+              {isPhone && (
+                <OrderButton order={order} onClick={turnAround}>
+                  {order === 'newest' ? 'Newest first' : 'Oldest first'}
+                </OrderButton>
+              )}
+            </Group>
+            {shown.length === 0 ? (
+              <Text c="dimmed">No {filter} items.</Text>
+            ) : (
+              <List
+                store={store}
+                accounts={accounts}
+                categories={categories}
+                items={shown}
+                order={order}
+                onTurnAround={turnAround}
+                onEdit={(item) => setOpen({ action: 'edit', item })}
+                onDelete={(item) => setOpen({ action: 'delete', item })}
+              />
+            )}
+            {pages > 1 && (
+              <Box component="nav" aria-label="Pages of planned items">
+                <Pagination
+                  total={pages}
+                  value={page}
+                  onChange={setWantedPage}
+                  siblings={isPhone ? 0 : 1}
+                  getItemProps={(number) => ({ 'aria-label': `Page ${number}` })}
+                  getControlProps={(control) => ({ 'aria-label': controlLabels[control] })}
+                />
+              </Box>
+            )}
+          </>
         )}
       </Stack>
       <Dialog
-        title={open?.item ? 'Edit planned item' : 'Add a planned item'}
-        opened={open !== null}
+        title={open?.action === 'edit' ? 'Edit planned item' : 'Add a planned item'}
+        opened={open?.action === 'add' || open?.action === 'edit'}
         onClose={close}
       >
-        {open && (
+        {(open?.action === 'add' || open?.action === 'edit') && (
           <PlannedItemForm
             store={store}
-            item={open.item}
+            item={open.action === 'edit' ? open.item : null}
             accounts={accounts}
             balances={balances}
             categories={categories}
             today={today}
             onClose={close}
-            onDeleted={() => {
+            onAdded={showNewItem}
+          />
+        )}
+      </Dialog>
+      <Dialog
+        compact
+        title="Delete planned item"
+        opened={open?.action === 'delete'}
+        onClose={close}
+      >
+        {open?.action === 'delete' && (
+          <DeleteQuestion
+            label="Delete planned item"
+            question={`Delete “${open.item.name}”?`}
+            onKeep={close}
+            onDelete={async () => {
+              await store.deleteItem(open.item.id)
               close()
               addButton.current?.focus()
             }}

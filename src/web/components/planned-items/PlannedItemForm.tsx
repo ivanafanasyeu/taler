@@ -14,6 +14,7 @@ import {
   type Account,
   type Balance,
   type Category,
+  type Id,
   type IsoDate,
   type PlannedItem,
   type Repeat,
@@ -21,7 +22,6 @@ import {
 import { startBalance } from '../../helpers/balances.ts'
 import { showDate, tomorrowOf } from '../../helpers/dates.ts'
 import { DateField } from '../common/DateField.tsx'
-import { DeleteSection } from '../common/DeleteSection.tsx'
 import { FormButtons } from '../common/FormButtons.tsx'
 import { fieldErrors, type FieldErrors } from '../../helpers/fieldErrors.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
@@ -80,7 +80,7 @@ interface PlannedItemFormProps {
   categories: Category[]
   today: IsoDate
   onClose: () => void
-  onDeleted: () => void
+  onAdded: (id: Id) => void
 }
 
 export function PlannedItemForm({
@@ -91,7 +91,7 @@ export function PlannedItemForm({
   categories,
   today,
   onClose,
-  onDeleted,
+  onAdded,
 }: PlannedItemFormProps) {
   const [draft, setDraft] = useState(() => startDraft(item, accounts, today))
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }))
@@ -148,7 +148,8 @@ export function PlannedItemForm({
       return { value, errors }
     },
     save: async (input) => {
-      await (item ? store.updateItem(item.id, input) : store.createItem(input))
+      if (item) await store.updateItem(item.id, input)
+      else onAdded(await store.createItem(input))
       onClose()
     },
     messages: item ? undefined : createMessages,
@@ -167,158 +168,143 @@ export function PlannedItemForm({
   ]
 
   return (
-    <Stack>
-      <form ref={form.ref} onSubmit={form.onSubmit} noValidate>
-        <Stack>
-          {form.error && <Alert color="red">{form.error}</Alert>}
-          <SegmentedControl
-            fullWidth
-            aria-label="Kind"
-            data={[
-              { value: 'expense', label: 'Expense' },
-              { value: 'income', label: 'Income' },
-              { value: 'transfer', label: 'Transfer' },
-            ]}
-            value={draft.kind}
-            onChange={changeKind}
+    <form ref={form.ref} onSubmit={form.onSubmit} noValidate>
+      <Stack>
+        {form.error && <Alert color="red">{form.error}</Alert>}
+        <SegmentedControl
+          fullWidth
+          aria-label="Kind"
+          data={[
+            { value: 'expense', label: 'Expense' },
+            { value: 'income', label: 'Income' },
+            { value: 'transfer', label: 'Transfer' },
+          ]}
+          value={draft.kind}
+          onChange={changeKind}
+        />
+        <TextInput
+          label="Name"
+          data-autofocus
+          autoComplete="off"
+          value={draft.name}
+          error={form.errors.name}
+          onChange={(event) => set({ name: event.currentTarget.value })}
+        />
+        {usesFrom && (
+          <NativeSelect
+            label="From account"
+            data={accountChoices}
+            value={draft.fromAccountId}
+            error={form.errors.fromAccountId}
+            onChange={(event) => set({ fromAccountId: event.currentTarget.value })}
           />
+        )}
+        {usesTo && (
+          <NativeSelect
+            label="To account"
+            data={
+              draft.kind === 'transfer'
+                ? [...accountChoices, { value: OUT_OF_TALER, label: 'Out of taler, such as cash' }]
+                : accountChoices
+            }
+            value={draft.toAccountId}
+            error={form.errors.toAccountId}
+            onChange={(event) => set({ toAccountId: event.currentTarget.value })}
+          />
+        )}
+        <Group grow align="flex-start">
           <TextInput
-            label="Name"
-            data-autofocus
+            label={labelAmount('Amount', usesFrom ? draft.fromAccountId : draft.toAccountId)}
+            inputMode="decimal"
             autoComplete="off"
-            value={draft.name}
-            error={form.errors.name}
-            onChange={(event) => set({ name: event.currentTarget.value })}
+            value={draft.amount}
+            error={form.errors.amount}
+            onChange={(event) => set({ amount: event.currentTarget.value })}
           />
-          {usesFrom && (
-            <NativeSelect
-              label="From account"
-              data={accountChoices}
-              value={draft.fromAccountId}
-              error={form.errors.fromAccountId}
-              onChange={(event) => set({ fromAccountId: event.currentTarget.value })}
-            />
-          )}
-          {usesTo && (
-            <NativeSelect
-              label="To account"
-              data={
-                draft.kind === 'transfer'
-                  ? [
-                      ...accountChoices,
-                      { value: OUT_OF_TALER, label: 'Out of taler, such as cash' },
-                    ]
-                  : accountChoices
-              }
-              value={draft.toAccountId}
-              error={form.errors.toAccountId}
-              onChange={(event) => set({ toAccountId: event.currentTarget.value })}
-            />
-          )}
-          <Group grow align="flex-start">
+          {hasToAmount && (
             <TextInput
-              label={labelAmount('Amount', usesFrom ? draft.fromAccountId : draft.toAccountId)}
+              label={labelAmount('Arrives', draft.toAccountId)}
               inputMode="decimal"
               autoComplete="off"
-              value={draft.amount}
-              error={form.errors.amount}
-              onChange={(event) => set({ amount: event.currentTarget.value })}
-            />
-            {hasToAmount && (
-              <TextInput
-                label={labelAmount('Arrives', draft.toAccountId)}
-                inputMode="decimal"
-                autoComplete="off"
-                value={draft.toAmount}
-                error={form.errors.toAmount}
-                onChange={(event) => set({ toAmount: event.currentTarget.value })}
-              />
-            )}
-          </Group>
-          {draft.kind !== 'transfer' && (
-            <NativeSelect
-              label="Category"
-              description={
-                ownCategories.length === 0 ? 'You can add categories in the settings.' : undefined
-              }
-              data={[
-                { value: '', label: NO_CATEGORY },
-                ...ownCategories.map(({ id, name }) => ({ value: id, label: name })),
-              ]}
-              value={categoryId ?? ''}
-              error={form.errors.categoryId}
-              onChange={(event) =>
-                set({
-                  categoryIds: { ...draft.categoryIds, [draft.kind]: event.currentTarget.value },
-                })
-              }
+              value={draft.toAmount}
+              error={form.errors.toAmount}
+              onChange={(event) => set({ toAmount: event.currentTarget.value })}
             />
           )}
-          <DateField
-            label={draft.unit ? 'First date' : 'Date'}
-            value={draft.date}
-            error={form.errors.date}
-            onChange={(date) => set({ date })}
+        </Group>
+        {draft.kind !== 'transfer' && (
+          <NativeSelect
+            label="Category"
+            description={
+              ownCategories.length === 0 ? 'You can add categories in the settings.' : undefined
+            }
+            data={[
+              { value: '', label: NO_CATEGORY },
+              ...ownCategories.map(({ id, name }) => ({ value: id, label: name })),
+            ]}
+            value={categoryId ?? ''}
+            error={form.errors.categoryId}
+            onChange={(event) =>
+              set({
+                categoryIds: { ...draft.categoryIds, [draft.kind]: event.currentTarget.value },
+              })
+            }
           />
-          <div aria-live="polite">
-            {alreadyCounted.map(({ id, name, date }) => (
-              <Text key={id} size="sm">
-                {draft.unit
-                  ? `Dates up to ${date} are not counted for ${name}, because its balance of that day already includes them.`
-                  : `This is not counted for ${name}, because its balance of ${date} already includes it.`}
-              </Text>
-            ))}
-          </div>
-          <Group grow align="flex-start">
-            <NativeSelect
-              label="Repeat"
-              data={[
-                { value: '', label: 'Never' },
-                { value: 'week', label: 'Weekly' },
-                { value: 'month', label: 'Monthly' },
-                { value: 'year', label: 'Yearly' },
-              ]}
-              value={draft.unit}
-              error={form.errors['repeat.unit']}
-              onChange={(event) => set({ unit: event.currentTarget.value as Draft['unit'] })}
-            />
-            {draft.unit && (
-              <NumberInput
-                label={`Every … ${draft.unit}s`}
-                allowDecimal={false}
-                min={1}
-                max={100}
-                value={draft.every}
-                error={form.errors['repeat.every']}
-                onChange={(every) => set({ every })}
-              />
-            )}
-          </Group>
+        )}
+        <DateField
+          label={draft.unit ? 'First date' : 'Date'}
+          value={draft.date}
+          error={form.errors.date}
+          onChange={(date) => set({ date })}
+        />
+        <div aria-live="polite">
+          {alreadyCounted.map(({ id, name, date }) => (
+            <Text key={id} size="sm">
+              {draft.unit
+                ? `Dates up to ${date} are not counted for ${name}, because its balance of that day already includes them.`
+                : `This is not counted for ${name}, because its balance of ${date} already includes it.`}
+            </Text>
+          ))}
+        </div>
+        <Group grow align="flex-start">
+          <NativeSelect
+            label="Repeat"
+            data={[
+              { value: '', label: 'Never' },
+              { value: 'week', label: 'Weekly' },
+              { value: 'month', label: 'Monthly' },
+              { value: 'year', label: 'Yearly' },
+            ]}
+            value={draft.unit}
+            error={form.errors['repeat.unit']}
+            onChange={(event) => set({ unit: event.currentTarget.value as Draft['unit'] })}
+          />
           {draft.unit && (
-            <DateField
-              label="End date"
-              description="Optional"
-              placeholder="No end date"
-              clearable
-              clearButtonProps={{ 'aria-label': 'Remove the end date' }}
-              value={draft.endDate}
-              error={form.errors.endDate}
-              onChange={(endDate) => set({ endDate })}
+            <NumberInput
+              label={`Every … ${draft.unit}s`}
+              allowDecimal={false}
+              min={1}
+              max={100}
+              value={draft.every}
+              error={form.errors['repeat.every']}
+              onChange={(every) => set({ every })}
             />
           )}
-          <FormButtons busy={form.busy} onCancel={onClose} />
-        </Stack>
-      </form>
-      {item && (
-        <DeleteSection
-          label="Delete item"
-          question={`Delete “${item.name}”?`}
-          onDelete={async () => {
-            await store.deleteItem(item.id)
-            onDeleted()
-          }}
-        />
-      )}
-    </Stack>
+        </Group>
+        {draft.unit && (
+          <DateField
+            label="End date"
+            description="Optional"
+            placeholder="No end date"
+            clearable
+            clearButtonProps={{ 'aria-label': 'Remove the end date' }}
+            value={draft.endDate}
+            error={form.errors.endDate}
+            onChange={(endDate) => set({ endDate })}
+          />
+        )}
+        <FormButtons busy={form.busy} onCancel={onClose} />
+      </Stack>
+    </form>
   )
 }

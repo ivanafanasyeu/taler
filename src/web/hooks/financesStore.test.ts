@@ -15,6 +15,13 @@ async function setUp() {
   const memory = createMemoryApi(demoFinances('2026-01-31'))
   const loaded = await memory.getFinances()
   const answers: ((answer: Answer) => void)[] = []
+  const held = async <T>(send: () => Promise<T>) => {
+    const answer = await new Promise<Answer>((resolve) => answers.push(resolve))
+    if (answer === 'refused') throw new ApiFailure('internal')
+    const result = await send()
+    if (answer === 'lost') throw new ApiFailure('offline')
+    return result
+  }
   const store = createFinancesStore(
     {
       ...memory,
@@ -22,13 +29,8 @@ async function setUp() {
         await new Promise((resolve) => setTimeout(resolve, 5))
         return memory.getFinances()
       },
-      updatePlannedItem: async (id, body) => {
-        const answer = await new Promise<Answer>((resolve) => answers.push(resolve))
-        if (answer === 'refused') throw new ApiFailure('internal')
-        const item = await memory.updatePlannedItem(id, body)
-        if (answer === 'lost') throw new ApiFailure('offline')
-        return item
-      },
+      updatePlannedItem: (id, body) => held(() => memory.updatePlannedItem(id, body)),
+      updateAccount: (id, body) => held(() => memory.updateAccount(id, body)),
     },
     loaded,
   )
@@ -70,6 +72,24 @@ test('a switch acts at once, and goes back with a message when saving fails', as
   await settle()
   expect(shown(first)).toBe(false)
   expect(store.getView().failedSwitches).toHaveLength(1)
+})
+
+test('an account leaves the total at once, keeps a new name, and comes back when saving fails', async () => {
+  const { store, memory, answerNext } = await setUp()
+  const [first] = store.getView().finances.accounts
+  const id = first!.id
+  const shown = () => store.getView().finances.accounts.find((account) => account.id === id)
+  await memory.updateAccount(id, { name: 'Renamed elsewhere' })
+
+  store.switchAccount(id, false)
+  expect(shown()).toMatchObject({ inTotal: false })
+  await answerNext('saved')
+  expect(shown()).toMatchObject({ name: 'Renamed elsewhere', inTotal: false })
+
+  store.switchAccount(id, true)
+  await answerNext('refused')
+  expect(shown()).toMatchObject({ inTotal: false })
+  expect(store.getView().failedSwitches).toEqual(['Renamed elsewhere'])
 })
 
 test('quick clicks end in the last chosen state, also when an answer is lost', async () => {

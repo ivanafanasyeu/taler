@@ -23,13 +23,13 @@ async function addFinances(page: Page) {
   const save = dialog.getByRole('button', { name: 'Save' })
   const total = page.getByTestId('total-today')
 
+  await page.getByRole('button', { name: 'Add your first account' }).click()
   await page.getByRole('button', { name: 'Add account' }).click()
   await dialog.getByLabel('Name').fill('Rainy days')
   await dialog.getByLabel('Balance').fill('1,250.50')
   await save.click()
-  await expect(total).toHaveText('1,250.50 EUR')
+  await expect(dialog).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('button', { name: 'Add expense category' }).click()
   await dialog.getByLabel('Name').fill('Cycling')
   await save.click()
@@ -39,6 +39,7 @@ async function addFinances(page: Page) {
   await save.click()
   await expect(page.getByRole('button', { name: 'Edit Sport' })).toBeVisible()
   await page.getByRole('button', { name: 'Back' }).click()
+  await expect(total).toHaveText('1,250.50 EUR')
 
   await page.getByRole('button', { name: 'Add item' }).click()
   await dialog.getByLabel('Name').fill('New bicycle')
@@ -57,8 +58,15 @@ async function addFinances(page: Page) {
   await include.click({ force: true })
   expect((await switched).ok()).toBe(true)
 
+  const count = page.getByRole('switch', { name: 'Count Rainy days in the total' })
+  const counted = page.waitForResponse((response) => response.request().method() === 'PUT')
+  await count.click({ force: true })
+  expect((await counted).ok()).toBe(true)
+
   await page.reload()
-  await expect(total).toHaveText('1,250.50 EUR')
+  await expect(total).toHaveText('0 EUR')
+  await expect(page.getByText('Without Rainy days')).toBeVisible()
+  await expect(count).not.toBeChecked()
   await expect(include).not.toBeChecked()
   await expect(page.getByRole('row', { name: 'New bicycle' })).toContainText('Sport')
 
@@ -68,7 +76,7 @@ async function addFinances(page: Page) {
   const file = await download
   expect(file.suggestedFilename()).toMatch(/^taler-export-.*\.json$/)
   expect(JSON.parse(await readFile(await file.path(), 'utf8'))).toMatchObject({
-    accounts: [{ name: 'Rainy days' }],
+    accounts: [{ name: 'Rainy days', inTotal: false }],
     balances: [{ amount: 125050 }],
     categories: expect.arrayContaining([
       expect.objectContaining({ kind: 'expense', name: 'Sport', icon: 'sport' }),

@@ -1,15 +1,27 @@
 import { Group, Text } from '@mantine/core'
+import type { ReactNode } from 'react'
 
 interface ValueRowProps {
   color: string
   dashed?: boolean
   strong?: boolean
+  compact?: boolean
   name: string
   value: string
   detail?: string | null
+  children?: ReactNode
 }
 
-export function ValueRow({ color, dashed, strong, name, value, detail }: ValueRowProps) {
+export function ValueRow({
+  color,
+  dashed,
+  strong,
+  compact,
+  name,
+  value,
+  detail,
+  children,
+}: ValueRowProps) {
   return (
     <Group component="li" wrap="nowrap" gap="xs" align="baseline">
       <span
@@ -21,7 +33,14 @@ export function ValueRow({ color, dashed, strong, name, value, detail }: ValueRo
           transform: 'translateY(-4px)',
         }}
       />
-      <Text size="sm" flex={1} fw={strong ? 600 : undefined} style={{ overflowWrap: 'anywhere' }}>
+      <Text
+        size="sm"
+        flex={1}
+        miw={0}
+        truncate={compact}
+        fw={strong ? 600 : undefined}
+        style={{ overflowWrap: 'anywhere' }}
+      >
         {name}
       </Text>
       <Text
@@ -37,6 +56,7 @@ export function ValueRow({ color, dashed, strong, name, value, detail }: ValueRo
           </Text>
         )}
       </Text>
+      {children}
     </Group>
   )
 }

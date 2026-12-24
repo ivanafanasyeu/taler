@@ -1,7 +1,6 @@
 import { Stack, TextInput, Alert } from '@mantine/core'
 import { useState } from 'react'
-import { routes } from '../../../shared/api.ts'
-import type { Account } from '../../../shared/model.ts'
+import { accountSchema, type Account } from '../../../shared/model.ts'
 import { fieldErrors } from '../../helpers/fieldErrors.ts'
 import { useForm } from '../../hooks/useForm.ts'
 import { DeleteSection } from '../common/DeleteSection.tsx'
@@ -17,7 +16,7 @@ export function EditAccountForm({ store, account, onClose, onDeleted }: EditAcco
   const [name, setName] = useState(account.name)
   const form = useForm({
     read: () => {
-      const result = routes.updateAccount.body.safeParse({ name })
+      const result = accountSchema.pick({ name: true }).safeParse({ name })
       return result.success
         ? { value: result.data, errors: {} }
         : { value: null, errors: fieldErrors(result.error) }
