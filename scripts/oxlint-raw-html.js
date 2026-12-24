@@ -1,4 +1,3 @@
-// Stops every way of putting raw HTML into the page. See SECURITY.md.
 const names = new Set(['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'dangerouslySetInnerHTML'])
 
 const check = (context, node, key) => {

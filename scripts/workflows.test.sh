@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Checks that every workflow pins its actions to a full commit and defaults to read-only access.
-#   workflows.test.sh [directory]
 set -euo pipefail
 
 dir=${1:-"$(cd "$(dirname "$0")/.." && pwd)/.github/workflows"}
@@ -17,7 +15,6 @@ for file in "$dir"/*.yml "$dir"/*.yaml; do
     printf 'FAIL  %s has an action that is not pinned to a full commit:\n%s\n' "$name" "$unpinned"
     bad=1
   fi
-  # The top-level block must be exactly "contents: read".
   access=$(awk '/^permissions:/ { on = 1; print; next } /^[^[:space:]#]/ { on = 0 } on && NF && $1 !~ /^#/' "$file")
   if [ "$access" != "$(printf 'permissions:\n  contents: read')" ]; then
     printf 'FAIL  %s does not default to read-only access\n' "$name"

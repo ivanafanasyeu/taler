@@ -1,4 +1,3 @@
-// The local server. Vite forwards /api to it.
 import { serve } from '@hono/node-server'
 import { app } from './app.ts'
 
