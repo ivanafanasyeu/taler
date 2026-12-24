@@ -1,15 +1,20 @@
-import { createClient } from '@libsql/client'
-import { afterEach, expect, test, vi } from 'vitest'
-import { createApp } from './app.ts'
-import { hostedDatabaseSchema } from './env.ts'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { routes } from '../shared/api.ts'
+import { hostedDatabaseSchema, hostedEnvSchema } from './env.ts'
+import { Browser, createTestApp, SoftPasskey } from './testing.ts'
 
-const db = createClient({ url: ':memory:' })
-const app = createApp(db)
+let server: Awaited<ReturnType<typeof createTestApp>>
+let browser: Browser
 
+beforeEach(async () => {
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  server = await createTestApp()
+  browser = new Browser(server.app)
+})
 afterEach(() => vi.restoreAllMocks())
 
 test('health answers when the database does', async () => {
-  const response = await app.request('/api/health')
+  const response = await browser.send('GET', '/api/health')
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ ok: true })
   expect(response.headers.get('cache-control')).toBe('no-store')
@@ -17,19 +22,75 @@ test('health answers when the database does', async () => {
 
 test('a crash reveals nothing in the answer or the log', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-  vi.spyOn(db, 'execute').mockRejectedValue(new Error('select secret from vault'))
-  const response = await app.request('/api/health')
+  vi.spyOn(server.db.$client, 'execute').mockRejectedValue(new Error('select secret from vault'))
+  const response = await browser.send('GET', '/api/health')
   expect(response.status).toBe(500)
   expect(await response.text()).toBe('{"error":"internal"}')
   expect(response.headers.get('cache-control')).toBe('no-store')
   expect(JSON.stringify(log.mock.calls)).not.toContain('secret')
 })
 
-test('an unknown route is not found', async () => {
-  const response = await app.request('/api/nothing')
+test('a request is refused when the session check crashes', async () => {
+  await browser.setup(new SoftPasskey())
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  for (const method of ['execute', 'batch'] as const) {
+    vi.spyOn(server.db.$client, method).mockRejectedValue(new Error('down'))
+  }
+  expect((await browser.send('GET', '/api/passkeys')).status).toBe(500)
+})
+
+const closed = Object.values(routes).filter((route) => route.access === 'session')
+
+test.each(closed.map(({ method, path }) => ({ method, path })))(
+  '$method $path needs a session',
+  async ({ method, path }) => {
+    const real = path.replace(/:\w+/g, 'x')
+    for (const cookie of ['', '__Host-session=made-up']) {
+      browser.cookie = cookie
+      const response = await browser.send(method, real)
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ error: 'unauthorized' })
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    }
+  },
+)
+
+test.each(['/api/nothing', '/api/health/', '/api//health', '/API/health', '/api/session/../x'])(
+  '%s needs a session, because it is not on the public list',
+  async (path) => expect((await browser.send('GET', path)).status).toBe(401),
+)
+
+test('an unknown route is not found once logged in', async () => {
+  await browser.setup(new SoftPasskey())
+  const response = await browser.send('GET', '/api/nothing')
   expect(response.status).toBe(404)
   expect(await response.json()).toEqual({ error: 'not_found' })
-  expect(response.headers.get('cache-control')).toBe('no-store')
+})
+
+test('changes must come from the app itself', async () => {
+  await browser.setup(new SoftPasskey())
+  for (const origin of [
+    null,
+    'null',
+    'https://evil.example',
+    'https://taler.example.evil.example',
+  ]) {
+    browser.origin = origin
+    expect((await browser.send('DELETE', '/api/sessions')).status).toBe(403)
+    expect((await browser.send('POST', '/api/login/options')).status).toBe(403)
+  }
+  expect(await browser.state()).toBe('in')
+})
+
+test('a wrong or huge body is refused', async () => {
+  const wrong = await browser.send('POST', '/api/setup/options', { code: 1 })
+  expect(wrong.status).toBe(400)
+  expect(await wrong.json()).toMatchObject({
+    error: 'invalid',
+    fields: { setupCode: expect.any(String) as string },
+  })
+  const huge = await browser.send('POST', '/api/setup/options', { setupCode: 'x'.repeat(70_000) })
+  expect(huge.status).toBe(400)
 })
 
 test('the hosted database needs an encrypted address and a token', () => {
@@ -42,4 +103,18 @@ test('the hosted database needs an encrypted address and a token', () => {
   expect(valid('http://example.turso.io', 'token')).toBe(false)
   expect(valid('ws://example.turso.io', 'token')).toBe(false)
   expect(valid('file:taler.db', 'token')).toBe(false)
+})
+
+test('the app needs its exact address, except in previews', () => {
+  const read = (env: Record<string, string>) =>
+    hostedEnvSchema.safeParse({
+      DATABASE_URL: 'libsql://example.turso.io',
+      DATABASE_AUTH_TOKEN: 'token',
+      ...env,
+    }).data?.APP_ORIGIN
+  expect(read({ APP_ORIGIN: 'https://taler.example' })).toBe('https://taler.example')
+  expect(read({ APP_ORIGIN: 'https://taler.example/' })).toBeUndefined()
+  expect(read({ APP_ORIGIN: 'http://taler.example' })).toBeUndefined()
+  expect(read({ VERCEL_ENV: 'production', VERCEL_BRANCH_URL: 'a.example' })).toBeUndefined()
+  expect(read({ VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'a.example' })).toBe('https://a.example')
 })

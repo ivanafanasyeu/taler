@@ -29,7 +29,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | Production, previews and tests use separate databases and tokens | A02 | Planned |
 | Every query is parameterised. No SQL is built from strings | A05 | Planned |
 | Input is checked against a schema on the server before it reaches a query | A05 | Planned |
-| Session tokens and the setup code are stored only as hashes | A04 | Planned |
+| Session tokens and the setup code are stored only as hashes | A04 | In place |
 | All traffic to the database is encrypted | A04 | In place |
 | Exporting data requires a valid session, and the file is not kept on the server | A01 | Planned |
 
@@ -37,12 +37,12 @@ There is one user. Anyone else who reaches the server must see nothing except th
 
 | Rule | OWASP | Status |
 | --- | --- | --- |
-| Every API route requires a session unless it is on a short, tested list of public routes | A01 | Planned |
-| Login uses passkeys only. The server checks the address, the challenge and that the user was verified, and each challenge works once | A07 | Planned |
-| Registering the first passkey needs the setup code. After that, adding one needs a session | A07 | Planned |
-| Session tokens are random, last 90 days from the last use, and can all be ended at once | A07 | Planned |
-| The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and uses the `__Host-` prefix | A07 | Planned |
-| Login and setup attempts are rate limited | A07 | Planned |
+| Every API route requires a session unless it is on a short, tested list of public routes | A01 | In place |
+| Login uses passkeys only. The server checks the address, the challenge and that the user was verified, and each challenge works once | A07 | In place |
+| Registering the first passkey needs the setup code, which works once. After that, adding one needs a session, or a new code that replaces every old passkey and session | A07 | In place |
+| Session tokens are random, last 90 days from the last use, and can all be ended at once | A07 | In place |
+| The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax` and uses the `__Host-` prefix | A07 | In place |
+| Login and setup attempts are rate limited | A07 | In place |
 
 ## Front end
 
@@ -51,7 +51,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | A content security policy allows scripts and connections only from the app itself, and no page may embed the app. Inline styles are allowed, because Mantine needs them | A02, A05 | In place |
 | Data is never inserted as raw HTML. `dangerouslySetInnerHTML`, `eval` and `innerHTML` are lint errors | A05 | In place |
 | No token, balance or transaction is kept in `localStorage`, `sessionStorage` or a service worker cache | A04 | Planned |
-| Every request that changes data must come from the app's own address, checked on the server through the `Origin` header | A01 | Planned |
+| Every request that changes data must come from the app's own address, checked on the server through the `Origin` header | A01 | In place |
 | Responses with personal data are sent with `Cache-Control: no-store` | A04 | In place |
 | Responses set HSTS, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` | A02 | In place |
 | No analytics, third-party scripts or remote fonts | A03 | In place |
@@ -68,9 +68,9 @@ There is one user. Anyone else who reaches the server must see nothing except th
 
 | Rule | OWASP | Status |
 | --- | --- | --- |
-| When a check fails or crashes, the request is refused | A10 | Planned |
+| When a check fails or crashes, the request is refused | A10 | In place |
 | Error responses never include stack traces, SQL or stored data | A10 | In place |
-| Failed logins, new passkeys and ended sessions are logged | A09 | Planned |
+| Failed logins, new passkeys and ended sessions are logged | A09 | In place |
 | Amounts, names, tokens and request bodies are never logged | A09 | Planned |
 
 ## If a secret leaks
