@@ -8,6 +8,8 @@ interface DeleteQuestionProps {
   onDelete: () => Promise<void>
   onKeep: () => void
   messages?: Messages
+  /** For a dialog that is already open. A new dialog moves the focus itself. */
+  takesFocus?: boolean
 }
 
 export function DeleteQuestion({
@@ -16,6 +18,7 @@ export function DeleteQuestion({
   onDelete,
   onKeep,
   messages,
+  takesFocus = false,
 }: DeleteQuestionProps) {
   const remove = useDialogAction(onDelete, messages)
   return (
@@ -25,7 +28,7 @@ export function DeleteQuestion({
       <Group>
         <Button
           variant="default"
-          autoFocus
+          autoFocus={takesFocus}
           data-autofocus
           disabled={remove.dialogBusy}
           onClick={onKeep}

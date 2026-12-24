@@ -80,7 +80,7 @@ interface PlannedItemFormProps {
   categories: Category[]
   today: IsoDate
   onClose: () => void
-  onAdded: (id: Id) => void
+  onSaved: (id: Id, isNew: boolean) => void
 }
 
 export function PlannedItemForm({
@@ -91,7 +91,7 @@ export function PlannedItemForm({
   categories,
   today,
   onClose,
-  onAdded,
+  onSaved,
 }: PlannedItemFormProps) {
   const [draft, setDraft] = useState(() => startDraft(item, accounts, today))
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }))
@@ -149,8 +149,9 @@ export function PlannedItemForm({
     },
     save: async (input) => {
       if (item) await store.updateItem(item.id, input)
-      else onAdded(await store.createItem(input))
+      const id = item?.id ?? (await store.createItem(input))
       onClose()
+      onSaved(id, item === null)
     },
     messages: item ? undefined : createMessages,
   })

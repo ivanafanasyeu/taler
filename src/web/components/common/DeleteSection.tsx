@@ -15,7 +15,7 @@ export function DeleteSection({ label, ...props }: DeleteSectionProps) {
   const [step, setStep] = useState<'start' | 'asking' | 'kept'>('start')
   const { busy } = use(DialogContext)
   if (step === 'asking') {
-    return <DeleteQuestion label={label} {...props} onKeep={() => setStep('kept')} />
+    return <DeleteQuestion takesFocus label={label} {...props} onKeep={() => setStep('kept')} />
   }
   return (
     <Button

@@ -71,6 +71,11 @@ test('add an account, a category and items, then switch one off', async ({ page 
   await expect(secondLine).toBeVisible()
   await expect(expenses.getByText('Cycling')).toHaveCount(0)
 
+  const total = page.getByTestId('total-today')
+  await expect(total).toContainText('~')
+  await page.getByRole('switch', { name: 'Count Travel in the total' }).click({ force: true })
+  await expect(total).toHaveText('12,591 EUR')
+
   const rows = page.getByRole('row')
   await expect(rows).toHaveCount(11)
   await page.getByRole('button', { name: 'Page 2' }).click()

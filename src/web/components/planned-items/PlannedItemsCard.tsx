@@ -10,6 +10,7 @@ import {
   Title,
 } from '@mantine/core'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Account, Balance, Category, Id, IsoDate, PlannedItem } from '../../../shared/model.ts'
 import {
   listItems,
@@ -62,6 +63,7 @@ export function PlannedItemsCard({
   const [open, setOpen] = useState<OpenDialog | null>(null)
   const close = () => setOpen(null)
   const addButton = useRef<HTMLButtonElement>(null)
+  const pageButtons = useRef<HTMLElement>(null)
   const isPhone = useIsPhone()
   const List = isPhone ? ItemCards : ItemTable
 
@@ -76,9 +78,21 @@ export function PlannedItemsCard({
     setWantedPage(1)
   }
 
-  const showNewItem = (id: Id) => {
+  const goTo = (next: number) => {
+    flushSync(() => setWantedPage(next))
+    // The arrow that was pressed is disabled now and would lose the focus.
+    if (next === 1 || next === pages) {
+      pageButtons.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus()
+    }
+  }
+
+  const showSaved = (id: Id, isNew: boolean) => {
     const latest = store.getView().finances.plannedItems
     const ownPage = pageWith(listItems(latest, filter, order, today), id)
+    if (!isNew) {
+      if (ownPage !== page) addButton.current?.focus()
+      return
+    }
     if (ownPage === null) setFilter('all')
     setWantedPage(ownPage ?? pageWith(listItems(latest, 'all', order, today), id) ?? 1)
   }
@@ -138,11 +152,11 @@ export function PlannedItemsCard({
               />
             )}
             {pages > 1 && (
-              <Box component="nav" aria-label="Pages of planned items">
+              <Box ref={pageButtons} component="nav" aria-label="Pages of planned items">
                 <Pagination
                   total={pages}
                   value={page}
-                  onChange={setWantedPage}
+                  onChange={goTo}
                   siblings={isPhone ? 0 : 1}
                   getItemProps={(number) => ({ 'aria-label': `Page ${number}` })}
                   getControlProps={(control) => ({ 'aria-label': controlLabels[control] })}
@@ -166,7 +180,7 @@ export function PlannedItemsCard({
             categories={categories}
             today={today}
             onClose={close}
-            onAdded={showNewItem}
+            onSaved={showSaved}
           />
         )}
       </Dialog>
