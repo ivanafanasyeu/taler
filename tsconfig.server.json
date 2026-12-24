@@ -8,6 +8,7 @@
     "api",
     "src/server",
     "src/shared",
+    "src/forecast",
     "test",
     "e2e",
     "playwright.config.ts",
