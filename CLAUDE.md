@@ -21,6 +21,8 @@ A private, single-user app that forecasts savings from planned transactions. The
 
 ## Checks
 
-- `npm run test:hooks` tests the git hooks.
-- `npm run leak-check` checks the whole history.
-- `npm run test:workflows` checks that GitHub Actions are pinned and read-only.
+- `pnpm typecheck`, `pnpm format:check`, `pnpm lint`, `pnpm test` and `pnpm build` run on every pull request.
+- `pnpm format` formats the code.
+- `pnpm test:hooks` tests the git hooks.
+- `pnpm leak-check` checks the whole history.
+- `pnpm test:workflows` checks that GitHub Actions are pinned and read-only.

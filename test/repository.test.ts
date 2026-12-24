@@ -1,0 +1,63 @@
+// Checks the rules in SECURITY.md that the repository's own setup enforces.
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, test } from 'vitest'
+
+const root = join(import.meta.dirname, '..')
+const read = (path: string) => readFileSync(join(root, path), 'utf8')
+
+describe('raw HTML and eval are lint errors', () => {
+  const cases = [
+    ['taler(no-raw-html)', `export const a = <p dangerouslySetInnerHTML={{ __html: 'x' }} />`],
+    ['taler(no-raw-html)', `export const a = { dangerouslySetInnerHTML: { __html: 'x' } }`],
+    ['taler(no-raw-html)', `document.body.innerHTML = 'x'`],
+    ['taler(no-raw-html)', `document.body['innerHTML'] = 'x'`],
+    ['taler(no-raw-html)', `document.body.insertAdjacentHTML('beforeend', 'x')`],
+    ['eslint(no-eval)', `eval('1')`],
+    [undefined, `export const a = <p>x</p>`],
+  ] as const
+  const bans = new Set<string>(cases.flatMap(([rule]) => rule ?? []))
+  let found: { code: string; filename: string }[]
+
+  beforeAll(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'taler-lint-'))
+    try {
+      cases.forEach(([, code], i) => writeFileSync(join(dir, `case${i}.tsx`), code))
+      const result = spawnSync(
+        join(root, 'node_modules/.bin/oxlint'),
+        ['-c', join(root, '.oxlintrc.json'), '--format', 'json', dir],
+        { cwd: root, encoding: 'utf8' },
+      )
+      found = (JSON.parse(result.stdout) as { diagnostics: typeof found }).diagnostics
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
+  })
+
+  test.each(cases.map(([rule, code], i) => ({ rule, code, i })))('$rule: $code', ({ rule, i }) => {
+    const rules = found.filter((d) => d.filename.endsWith(`case${i}.tsx`)).map((d) => d.code)
+    if (rule) expect(rules).toContain(rule)
+    else expect(rules.filter((r) => bans.has(r))).toEqual([])
+  })
+})
+
+describe('dependencies', () => {
+  test('versions are exact', () => {
+    const manifest = JSON.parse(read('package.json')) as Record<
+      string,
+      Record<string, string> | undefined
+    >
+    const versions = Object.entries({ ...manifest.dependencies, ...manifest.devDependencies })
+    expect(versions.length).toBeGreaterThan(0)
+    expect(versions.filter(([, version]) => !/^\d+\.\d+\.\d+$/.test(version))).toEqual([])
+  })
+
+  test('CI installs only from the lockfile and audits', () => {
+    const workflow = read('.github/workflows/checks.yml')
+    const installs = workflow.match(/pnpm (install|i|add)\b.*/g)
+    expect(installs).toEqual(['pnpm install --frozen-lockfile'])
+    expect(workflow).toMatch(/run: pnpm audit\b/)
+  })
+})
