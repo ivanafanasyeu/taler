@@ -30,7 +30,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | Every query is parameterised. No SQL is built from strings | A05 | Planned |
 | Input is checked against a schema on the server before it reaches a query | A05 | Planned |
 | Session tokens and the setup code are stored only as hashes | A04 | Planned |
-| All traffic to the database is encrypted | A04 | Planned |
+| All traffic to the database is encrypted | A04 | In place |
 | Exporting data requires a valid session, and the file is not kept on the server | A01 | Planned |
 
 ## Login and sessions
@@ -48,13 +48,13 @@ There is one user. Anyone else who reaches the server must see nothing except th
 
 | Rule | OWASP | Status |
 | --- | --- | --- |
-| A content security policy allows scripts and connections only from the app itself, and no page may embed the app. Inline styles are allowed, because Mantine needs them | A02, A05 | Planned |
+| A content security policy allows scripts and connections only from the app itself, and no page may embed the app. Inline styles are allowed, because Mantine needs them | A02, A05 | In place |
 | Data is never inserted as raw HTML. `dangerouslySetInnerHTML`, `eval` and `innerHTML` are lint errors | A05 | In place |
 | No token, balance or transaction is kept in `localStorage`, `sessionStorage` or a service worker cache | A04 | Planned |
 | Every request that changes data must come from the app's own address, checked on the server through the `Origin` header | A01 | Planned |
-| Responses with personal data are sent with `Cache-Control: no-store` | A04 | Planned |
-| Responses set HSTS, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` | A02 | Planned |
-| No analytics, third-party scripts or remote fonts | A03 | Planned |
+| Responses with personal data are sent with `Cache-Control: no-store` | A04 | In place |
+| Responses set HSTS, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` | A02 | In place |
+| No analytics, third-party scripts or remote fonts | A03 | In place |
 
 ## Dependencies and builds
 
@@ -69,7 +69,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | Rule | OWASP | Status |
 | --- | --- | --- |
 | When a check fails or crashes, the request is refused | A10 | Planned |
-| Error responses never include stack traces, SQL or stored data | A10 | Planned |
+| Error responses never include stack traces, SQL or stored data | A10 | In place |
 | Failed logins, new passkeys and ended sessions are logged | A09 | Planned |
 | Amounts, names, tokens and request bodies are never logged | A09 | Planned |
 

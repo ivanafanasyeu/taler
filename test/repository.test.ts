@@ -60,3 +60,30 @@ describe('dependencies', () => {
     expect(workflow).toMatch(/run: pnpm audit\b/)
   })
 })
+
+test('every response gets the security headers', () => {
+  const config = JSON.parse(read('vercel.json')) as {
+    headers: { source: string; headers: { key: string; value: string }[] }[]
+  }
+  const everywhere = config.headers.find((entry) => entry.source === '/(.*)')
+  const headers = Object.fromEntries(everywhere?.headers.map((h) => [h.key, h.value]) ?? [])
+  const policy = headers['Content-Security-Policy']?.split('; ')
+
+  expect(policy).toEqual([
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ])
+  expect(headers).toMatchObject({
+    'Strict-Transport-Security': 'max-age=63072000',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  })
+})
