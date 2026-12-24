@@ -347,7 +347,7 @@ describe('transfers', () => {
   test('count only for the account whose balance is older', () => {
     const balances = [balance('a', '2027-01-05', 1000), balance('b', '2027-01-08', 50)]
     const plannedItems = [
-      item({ amount: 300, date: '2027-01-07', fromAccountId: 'a', toAccountId: 'b' }),
+      item({ amount: 300, date: '2027-01-08', fromAccountId: 'a', toAccountId: 'b' }),
     ]
     expect(lastOf({ ...two, balances, plannedItems })).toEqual({ total: 750, accounts: [700, 50] })
   })
