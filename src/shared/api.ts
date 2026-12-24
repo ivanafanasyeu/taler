@@ -1,4 +1,3 @@
-// Every route of the server. The server, the web app and the tests all read this list.
 import { z } from 'zod'
 import {
   accountSchema,
@@ -13,11 +12,8 @@ import {
 interface Route {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE'
   path: `/api/${string}`
-  /** `public` works without a session. Everything else is refused with 401. */
   access: 'public' | 'session'
-  /** Null when the request has no body. */
   body: z.ZodType | null
-  /** Null when the answer is 204 with no body. */
   response: z.ZodType | null
 }
 
@@ -33,7 +29,6 @@ const passkeySchema = z.strictObject({
 })
 
 const accountInputSchema = accountSchema.pick({ name: true, currency: true }).extend({
-  /** The starting balance. The form suggests 0 today. */
   balance: balanceSchema.omit({ accountId: true }),
 })
 
@@ -51,7 +46,6 @@ export const routes = {
     response: z.strictObject({ ok: z.literal(true) }),
   },
 
-  // Login
   /** `setup` until the first passkey exists, then `out` or `in`. */
   getSession: {
     method: 'GET',
@@ -96,7 +90,6 @@ export const routes = {
     body: null,
     response: null,
   },
-  /** Ends every session, including this one. */
   logoutEverywhere: {
     method: 'DELETE',
     path: '/api/sessions',
@@ -134,7 +127,6 @@ export const routes = {
     response: null,
   },
 
-  // Finances
   /** Refreshes the rates first when they are more than 7 days old. */
   getFinances: {
     method: 'GET',
@@ -150,7 +142,6 @@ export const routes = {
     body: accountInputSchema,
     response: accountSchema,
   },
-  /** The currency is fixed, because changing it would change what old balances mean. */
   updateAccount: {
     method: 'PUT',
     path: '/api/accounts/:id',
@@ -166,7 +157,6 @@ export const routes = {
     body: null,
     response: null,
   },
-  /** Adds the balance for that day, or replaces it. */
   setBalance: {
     method: 'PUT',
     path: '/api/accounts/:id/balances/:date',
@@ -218,14 +208,12 @@ type Output<Schema> = Schema extends z.ZodType ? z.infer<Schema> : undefined
 export type RouteBody<Name extends RouteName> = Output<(typeof routes)[Name]['body']>
 export type RouteResponse<Name extends RouteName> = Output<(typeof routes)[Name]['response']>
 
-/** Checks for the `:name` parts of a path. Passkey ids are not UUIDs, so they have their own. */
 export const paramSchemas = {
   id: idSchema,
   date: isoDateSchema,
   passkeyId: z.base64url().min(1).max(1400),
 }
 
-/** The status each error is sent with. */
 export const errorStatus = {
   invalid: 400,
   unauthorized: 401,
@@ -236,7 +224,6 @@ export const errorStatus = {
   internal: 500,
 } as const
 
-/** The body of every answer that is not 2xx. It never holds stored data or details of a crash. */
 export const errorSchema = z.strictObject({
   error: z.enum(Object.keys(errorStatus) as [ErrorCode, ...ErrorCode[]]),
   /** Only for `invalid`: a message for each wrong field, by its path, for example `repeat.every`. */

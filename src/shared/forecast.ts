@@ -1,20 +1,13 @@
-// What the forecast engine takes and returns. The engine itself is step 2.
 import type { Cents, Finances, Id, IsoDate, PlannedItem } from './model.ts'
 
 export interface ForecastInput extends Finances {
-  /** The first day of the result. Passed in, so the engine never reads the clock. */
   today: IsoDate
-  /** The last day of the result, included. */
   until: IsoDate
 }
 
-/** Every list of amounts has one entry for each entry in `days`. */
 export interface ForecastResult {
-  /** Every day from `today` to `until`. */
   days: IsoDate[]
-  /** Every account, in input order, each in its own currency. */
   accounts: { accountId: Id; amounts: Cents[] }[]
-  /** All accounts together in EUR, rounded once after adding. 0 every day without accounts. */
   total: Cents[]
 }
 
@@ -22,13 +15,10 @@ export interface ForecastResult {
  * - An account starts from its latest balance dated `today` or earlier. If it has none, it starts
  *   from its earliest later balance, and is 0 before that day.
  * - Items dated after that balance are applied, including those before `today`.
- * - Items with `enabled: false` are ignored.
  * - A monthly item on the 31st falls on the last day of shorter months and returns to the 31st.
  *   A yearly item on 29 February falls on the 28th in other years.
  * - An item in another currency than its account is converted with `rates` and rounded once,
  *   separately for each account it touches and each time it happens.
- *
- * For the second line on the chart, call it again with every item enabled.
  */
 export type Forecast = (input: ForecastInput) => ForecastResult
 

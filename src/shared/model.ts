@@ -1,20 +1,15 @@
-// The data every part of the app shares. Steps 2 to 4 build on this file and on api.ts and forecast.ts.
-// Change it only in its own pull request.
 import { z } from 'zod'
 
-/** Rates and totals use this currency. */
 export const MAIN_CURRENCY = 'EUR'
 export const currencies = ['EUR', 'PLN', 'USD'] as const
 export const currencySchema = z.enum(currencies)
 export type Currency = z.infer<typeof currencySchema>
 
-/** A calendar day, YYYY-MM-DD, with no time or time zone. These compare correctly as strings. */
 export const isoDateSchema = z.iso
   .date()
   .refine((date) => date >= '2000-01-01' && date <= '2100-12-31', 'Use a date from 2000 to 2100')
 export type IsoDate = z.infer<typeof isoDateSchema>
 
-/** Whole cents. The limit of one billion keeps sums far inside exact integers. */
 const MAX_CENTS = 100_000_000_000
 export const centsSchema = z.int().min(-MAX_CENTS).max(MAX_CENTS)
 export type Cents = z.infer<typeof centsSchema>
@@ -41,23 +36,18 @@ export type Balance = z.infer<typeof balanceSchema>
 
 export const repeatSchema = z.strictObject({
   unit: z.enum(['week', 'month', 'year']),
-  /** 1 is every week, month or year, 2 is every second one, and so on. */
   every: z.int().min(1).max(100),
 })
 export type Repeat = z.infer<typeof repeatSchema>
 
 const plannedItemFields = z.strictObject({
   name: nameSchema,
-  /** Always positive. The accounts give the direction. */
   amount: centsSchema.positive(),
   currency: currencySchema,
-  /** Only `to` is income, only `from` is spending, both is a transfer. */
   fromAccountId: idSchema.nullable(),
   toAccountId: idSchema.nullable(),
-  /** The only date, or the first one when the item repeats. */
   date: isoDateSchema,
   repeat: repeatSchema.nullable(),
-  /** The last day the item may fall on. Null repeats forever. */
   endDate: isoDateSchema.nullable(),
   enabled: z.boolean(),
 })
@@ -98,7 +88,6 @@ export const rateSchema = z.strictObject({
 })
 export type Rate = z.infer<typeof rateSchema>
 
-/** Everything the app needs to draw its screens. */
 export const financesSchema = z.strictObject({
   /** Every account has at least one balance. */
   accounts: z.array(accountSchema),
