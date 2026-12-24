@@ -53,9 +53,12 @@ export class Browser {
     return ((await response.json()) as { challenge: string }).challenge
   }
 
-  async setup(passkey: SoftPasskey, code = setupCode) {
+  async setup(passkey: SoftPasskey, code = setupCode, changes?: Changes) {
     const challenge = await this.challenge('/api/setup/options', { setupCode: code })
-    return this.send('POST', '/api/setup', { setupCode: code, passkey: passkey.create(challenge) })
+    return this.send('POST', '/api/setup', {
+      setupCode: code,
+      passkey: passkey.create(challenge, changes),
+    })
   }
 
   async login(passkey: SoftPasskey, changes?: Changes) {
