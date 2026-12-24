@@ -122,6 +122,9 @@ test('the app needs its exact address, except in previews', () => {
   expect(read({ APP_ORIGIN: 'http://taler.example' })).toBeUndefined()
   expect(read({ VERCEL_ENV: 'production', VERCEL_BRANCH_URL: 'a.example' })).toBeUndefined()
   expect(read({ VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'a.example' })).toBe('https://a.example')
+  expect(read({ VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: '', VERCEL_URL: 'b.example' })).toBe(
+    'https://b.example',
+  )
 })
 
 test('nothing starts on Vercel with an unencrypted database address', async () => {

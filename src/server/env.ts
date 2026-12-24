@@ -25,7 +25,7 @@ const setupCodeHashSchema = z
 export const hostedEnvSchema = z.preprocess(
   (env: NodeJS.ProcessEnv) =>
     env.VERCEL_ENV === 'preview' && !env.APP_ORIGIN
-      ? { ...env, APP_ORIGIN: `https://${env.VERCEL_BRANCH_URL ?? env.VERCEL_URL}` }
+      ? { ...env, APP_ORIGIN: `https://${env.VERCEL_BRANCH_URL || env.VERCEL_URL}` }
       : env,
   hostedDatabaseSchema.extend({
     APP_ORIGIN: originSchema('https:'),
