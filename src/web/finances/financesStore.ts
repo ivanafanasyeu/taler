@@ -1,33 +1,54 @@
 import type { RouteBody } from '../../shared/api.ts'
 import type { Finances, Id, IsoDate, PlannedItem, PlannedItemInput } from '../../shared/model.ts'
 import type { FinancesApi } from './FinancesApi.ts'
+import { assignSlots, type LineSlots } from './lineSlots.ts'
 
 export interface FinancesView {
   finances: Finances
-  /** The name of the item whose switch could not be saved. */
-  failedSwitch: string | null
+  /** The names of the items whose last switch could not be saved. */
+  failedSwitches: string[]
+  lineSlots: LineSlots
 }
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** The order in which the server returns them, so nothing moves after a reload. */
+const sort = (finances: Finances): Finances => ({
+  ...finances,
+  accounts: finances.accounts.toSorted((a, b) => compare(a.name, b.name) || compare(a.id, b.id)),
+  plannedItems: finances.plannedItems.toSorted(
+    (a, b) => compare(a.date, b.date) || compare(a.name, b.name) || compare(a.id, b.id),
+  ),
+})
 
 /**
  * Keeps what the server saved apart from the switches the user wants. An update sends the whole
  * item, so the changes of one item wait for each other and each starts from the last saved one.
  */
 export function createFinancesStore(api: FinancesApi, loaded: Finances) {
-  let saved = loaded
-  let failedSwitch: string | null = null
-  let view: FinancesView = { finances: saved, failedSwitch }
+  let saved = sort(loaded)
+  let view: FinancesView = {
+    finances: saved,
+    failedSwitches: [],
+    lineSlots: assignSlots(new Map(), saved),
+  }
+  const failed = new Set<Id>()
   const wanted = new Map<Id, boolean>()
   const switching = new Set<Id>()
   const queues = new Map<Id, Promise<unknown>>()
   const listeners = new Set<() => void>()
 
   const update = (change: Partial<Finances> = {}) => {
-    saved = { ...saved, ...change }
+    saved = sort({ ...saved, ...change })
     const plannedItems = saved.plannedItems.map((item) => ({
       ...item,
       enabled: wanted.get(item.id) ?? item.enabled,
     }))
-    view = { finances: { ...saved, plannedItems }, failedSwitch }
+    view = {
+      finances: { ...saved, plannedItems },
+      failedSwitches: plannedItems.filter(({ id }) => failed.has(id)).map(({ name }) => name),
+      lineSlots: assignSlots(view.lineSlots, saved),
+    }
     for (const listener of listeners) listener()
   }
 
@@ -58,7 +79,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
         unsure = false
       } catch {
         if (wanted.get(id) === enabled) {
-          failedSwitch = item.name
+          failed.add(id)
           return
         }
         // The failed request may still have reached the server, so the new choice is always sent.
@@ -76,7 +97,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
     switchItem: (id: Id, enabled: boolean) => {
       wanted.set(id, enabled)
-      failedSwitch = null
+      failed.delete(id)
       update()
       if (switching.has(id)) return
       switching.add(id)
@@ -87,8 +108,8 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
         update()
       })
     },
-    dismissFailedSwitch: () => {
-      failedSwitch = null
+    dismissFailedSwitches: () => {
+      failed.clear()
       update()
     },
 

@@ -10,6 +10,7 @@ import {
   type AccountLine,
   type Outlook,
 } from './outlook.ts'
+import type { LineSlots } from './lineSlots.ts'
 import { useLineColors } from './useLineColors.ts'
 
 const ranges: { value: ChartRange; label: string }[] = [
@@ -63,13 +64,14 @@ function ValueRow({ color, dashed, strong, name, value, detail }: ValueRowProps)
 
 interface ForecastCardProps {
   outlook: Outlook
+  lineSlots: LineSlots
   range: ChartRange
   onRangeChange: (range: ChartRange) => void
 }
 
-export function ForecastCard({ outlook, range, onRangeChange }: ForecastCardProps) {
+export function ForecastCard({ outlook, lineSlots, range, onRangeChange }: ForecastCardProps) {
   const [pointed, setPointed] = useState<number | null>(null)
-  const colors = useLineColors(outlook.accounts.length)
+  const colors = useLineColors(outlook.accounts.map(({ account }) => lineSlots.get(account.id)))
   const { days, total, everythingOn, accounts, usedRates } = outlook
   const last = days.length - 1
   const day = Math.min(pointed ?? last, last)
@@ -100,6 +102,7 @@ export function ForecastCard({ outlook, range, onRangeChange }: ForecastCardProp
             </Text>
           </div>
           <SegmentedControl
+            className="chart-range"
             aria-label="Chart range"
             data={ranges}
             value={range}

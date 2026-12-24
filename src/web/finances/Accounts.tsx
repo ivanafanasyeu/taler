@@ -9,7 +9,7 @@ import {
   Title,
   Alert,
 } from '@mantine/core'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { routes } from '../../shared/api.ts'
 import {
   currencies,
@@ -18,12 +18,13 @@ import {
   type Currency,
   type IsoDate,
 } from '../../shared/model.ts'
+import { startBalance } from './balances.ts'
 import { showDate } from './dates.ts'
 import { DateField } from './DateField.tsx'
 import { DeleteSection, Dialog, FormButtons } from './Dialog.tsx'
 import { fieldErrors } from './fieldErrors.ts'
 import type { FinancesStore } from './financesStore.ts'
-import { editableAmount, formatAmount, parseAmount } from './money.ts'
+import { editableAmount, explainAmount, formatAmount, parseAmount } from './money.ts'
 import { showAccount, type AccountLine } from './outlook.ts'
 import { useForm } from './useForm.ts'
 
@@ -46,11 +47,13 @@ function NewAccountForm({ store, today, onClose }: FormProps & { today: IsoDate 
       const balance = { date, amount: parseAmount(amount) }
       const result = routes.createAccount.body.safeParse({ name, currency, balance })
       const future = notInFuture(date, today)
+      const unclear = explainAmount(amount)
       if (result.success && !future) return { value: result.data, errors: {} }
       return {
         value: null,
         errors: {
           ...(result.error && fieldErrors(result.error)),
+          ...(unclear && { 'balance.amount': unclear }),
           ...(future && { 'balance.date': future }),
         },
       }
@@ -114,6 +117,7 @@ function BalanceForm({ store, account, latest, today, onClose }: BalanceFormProp
   const form = useForm({
     read: () => {
       const result = routes.setBalance.body.safeParse({ amount: parseAmount(amount) })
+      const unclear = explainAmount(amount)
       const wrongDate = date === null ? 'Choose a date' : notInFuture(date, today)
       if (result.success && date !== null && !wrongDate) {
         return { value: { date, amount: result.data.amount }, errors: {} }
@@ -122,6 +126,7 @@ function BalanceForm({ store, account, latest, today, onClose }: BalanceFormProp
         value: null,
         errors: {
           ...(result.error && fieldErrors(result.error)),
+          ...(unclear && { amount: unclear }),
           ...(wrongDate && { date: wrongDate }),
         },
       }
@@ -161,7 +166,12 @@ function BalanceForm({ store, account, latest, today, onClose }: BalanceFormProp
   )
 }
 
-function EditAccountForm({ store, account, onClose }: FormProps & { account: Account }) {
+interface EditAccountFormProps extends FormProps {
+  account: Account
+  onDeleted: () => void
+}
+
+function EditAccountForm({ store, account, onClose, onDeleted }: EditAccountFormProps) {
   const [name, setName] = useState(account.name)
   const form = useForm({
     read: () => {
@@ -200,18 +210,11 @@ function EditAccountForm({ store, account, onClose }: FormProps & { account: Acc
         }}
         onDelete={async () => {
           await store.deleteAccount(account.id)
-          onClose()
+          onDeleted()
         }}
       />
     </Stack>
   )
-}
-
-function latestBalance(balances: Balance[], accountId: string, today: IsoDate) {
-  const own = balances
-    .filter((balance) => balance.accountId === accountId)
-    .toSorted((a, b) => a.date.localeCompare(b.date))
-  return own.findLast(({ date }) => date <= today) ?? own[0]
 }
 
 interface AccountsProps {
@@ -226,6 +229,7 @@ type OpenForm = { form: 'new' } | { form: 'balance' | 'edit'; account: Account }
 export function Accounts({ store, lines, balances, today }: AccountsProps) {
   const [open, setOpen] = useState<OpenForm | null>(null)
   const close = () => setOpen(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const titles = { new: 'Add an account', edit: 'Edit account' }
 
   return (
@@ -235,7 +239,7 @@ export function Accounts({ store, lines, balances, today }: AccountsProps) {
           <Title order={2} size="h3" id="accounts-title">
             Accounts
           </Title>
-          <Button variant="light" onClick={() => setOpen({ form: 'new' })}>
+          <Button ref={addButton} variant="light" onClick={() => setOpen({ form: 'new' })}>
             Add account
           </Button>
         </Group>
@@ -243,7 +247,7 @@ export function Accounts({ store, lines, balances, today }: AccountsProps) {
         <Stack component="ul" gap="md" m={0} p={0} style={{ listStyle: 'none' }}>
           {lines.map((line) => {
             const { account } = line
-            const latest = latestBalance(balances, account.id, today)
+            const latest = startBalance(balances, account.id, today)
             return (
               <li key={account.id}>
                 <Group justify="space-between" wrap="nowrap" align="baseline">
@@ -292,13 +296,21 @@ export function Accounts({ store, lines, balances, today }: AccountsProps) {
       >
         {open?.form === 'new' && <NewAccountForm store={store} today={today} onClose={close} />}
         {open?.form === 'edit' && (
-          <EditAccountForm store={store} account={open.account} onClose={close} />
+          <EditAccountForm
+            store={store}
+            account={open.account}
+            onClose={close}
+            onDeleted={() => {
+              close()
+              addButton.current?.focus()
+            }}
+          />
         )}
         {open?.form === 'balance' && (
           <BalanceForm
             store={store}
             account={open.account}
-            latest={latestBalance(balances, open.account.id, today)}
+            latest={startBalance(balances, open.account.id, today)}
             today={today}
             onClose={close}
           />

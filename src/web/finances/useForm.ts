@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiFailure } from '../api.ts'
-import { useAction, type Messages } from '../useAction.ts'
+import type { Messages } from '../useAction.ts'
+import { useDialogAction } from './dialogAction.ts'
 import type { FieldErrors } from './fieldErrors.ts'
 
 interface Form<Value> {
@@ -12,7 +13,7 @@ interface Form<Value> {
 export function useForm<Value>({ read, save, messages }: Form<Value>) {
   const ref = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<FieldErrors>({})
-  const action = useAction(async (value: Value) => {
+  const action = useDialogAction(async (value: Value) => {
     try {
       await save(value)
     } catch (failure) {
@@ -27,7 +28,7 @@ export function useForm<Value>({ read, save, messages }: Form<Value>) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    if (action.busy) return
+    if (action.dialogBusy) return
     const { value, errors: found } = read()
     setErrors(found)
     if (value !== null) action.run(value)

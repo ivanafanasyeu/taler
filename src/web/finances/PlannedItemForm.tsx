@@ -5,6 +5,7 @@ import {
   NumberInput,
   SegmentedControl,
   Stack,
+  Text,
   TextInput,
 } from '@mantine/core'
 import { useState } from 'react'
@@ -12,16 +13,19 @@ import {
   currencies,
   plannedItemInputSchema,
   type Account,
+  type Balance,
   type Currency,
   type IsoDate,
   type PlannedItem,
   type Repeat,
 } from '../../shared/model.ts'
+import { startBalance } from './balances.ts'
+import { showDate, tomorrowOf } from './dates.ts'
 import { DateField } from './DateField.tsx'
 import { DeleteSection, FormButtons } from './Dialog.tsx'
 import { fieldErrors, type FieldErrors } from './fieldErrors.ts'
 import type { FinancesStore } from './financesStore.ts'
-import { editableAmount, parseAmount } from './money.ts'
+import { editableAmount, explainAmount, parseAmount } from './money.ts'
 import { itemKind, type ItemKind } from './plannedItemText.ts'
 import { useForm } from './useForm.ts'
 
@@ -47,7 +51,7 @@ function startDraft(item: PlannedItem | null, accounts: Account[], today: IsoDat
     currency: item?.currency ?? null,
     fromAccountId: item ? (item.fromAccountId ?? '') : onlyAccount,
     toAccountId: item ? (item.toAccountId ?? '') : onlyAccount,
-    date: item?.date ?? today,
+    date: item?.date ?? tomorrowOf(today),
     unit: item?.repeat?.unit ?? '',
     every: item?.repeat?.every ?? 1,
     endDate: item?.endDate ?? null,
@@ -58,11 +62,21 @@ interface PlannedItemFormProps {
   store: FinancesStore
   item: PlannedItem | null
   accounts: Account[]
+  balances: Balance[]
   today: IsoDate
   onClose: () => void
+  onDeleted: () => void
 }
 
-export function PlannedItemForm({ store, item, accounts, today, onClose }: PlannedItemFormProps) {
+export function PlannedItemForm({
+  store,
+  item,
+  accounts,
+  balances,
+  today,
+  onClose,
+  onDeleted,
+}: PlannedItemFormProps) {
   const [draft, setDraft] = useState(() => startDraft(item, accounts, today))
   const set = (change: Partial<Draft>) => setDraft((current) => ({ ...current, ...change }))
 
@@ -86,6 +100,8 @@ export function PlannedItemForm({ store, item, accounts, today, onClose }: Plann
         enabled: true,
       })
       const errors: FieldErrors = result.error ? fieldErrors(result.error) : {}
+      const unclear = explainAmount(draft.amount)
+      if (unclear) errors.amount = unclear
       if (!usesTo) delete errors.toAccountId
       if (usesFrom && !draft.fromAccountId) errors.fromAccountId = 'Choose an account'
       if (usesTo && !draft.toAccountId) errors.toAccountId = 'Choose an account'
@@ -96,6 +112,13 @@ export function PlannedItemForm({ store, item, accounts, today, onClose }: Plann
       await (item ? store.updateItem(item.id, input) : store.createItem(input))
       onClose()
     },
+  })
+
+  const alreadyCounted = accounts.flatMap(({ id, name }) => {
+    const isUsed = (usesFrom && id === draft.fromAccountId) || (usesTo && id === draft.toAccountId)
+    const start = isUsed && startBalance(balances, id, today)
+    if (!start || draft.date === null || draft.date > start.date) return []
+    return [{ id, name, date: showDate(start.date) }]
   })
 
   const accountChoices = [
@@ -168,6 +191,15 @@ export function PlannedItemForm({ store, item, accounts, today, onClose }: Plann
             error={form.errors.date}
             onChange={(date) => set({ date })}
           />
+          <div aria-live="polite">
+            {alreadyCounted.map(({ id, name, date }) => (
+              <Text key={id} size="sm">
+                {draft.unit
+                  ? `Dates up to ${date} are not counted for ${name}, because its balance of that day already includes them.`
+                  : `This is not counted for ${name}, because its balance of ${date} already includes it.`}
+              </Text>
+            ))}
+          </div>
           <Group grow align="flex-start">
             <NativeSelect
               label="Repeat"
@@ -214,7 +246,7 @@ export function PlannedItemForm({ store, item, accounts, today, onClose }: Plann
           question={`Delete “${item.name}”?`}
           onDelete={async () => {
             await store.deleteItem(item.id)
-            onClose()
+            onDeleted()
           }}
         />
       )}

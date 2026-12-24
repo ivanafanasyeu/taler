@@ -1,6 +1,6 @@
 import { Button, Card, Group, Stack, Switch, Table, Text, Title } from '@mantine/core'
-import { useState } from 'react'
-import type { Account, IsoDate, PlannedItem } from '../../shared/model.ts'
+import { useRef, useState } from 'react'
+import type { Account, Balance, IsoDate, PlannedItem } from '../../shared/model.ts'
 import { showDate } from './dates.ts'
 import { Dialog } from './Dialog.tsx'
 import type { FinancesStore } from './financesStore.ts'
@@ -11,6 +11,7 @@ import { useIsPhone } from './useIsPhone.ts'
 interface PlannedItemsProps {
   store: FinancesStore
   accounts: Account[]
+  balances: Balance[]
   items: PlannedItem[]
   today: IsoDate
 }
@@ -129,12 +130,12 @@ function ItemCards({ store, accounts, items, onEdit }: ItemListProps) {
   )
 }
 
-export function PlannedItems({ store, accounts, items, today }: PlannedItemsProps) {
+export function PlannedItems({ store, accounts, balances, items, today }: PlannedItemsProps) {
   const [open, setOpen] = useState<{ item: PlannedItem | null } | null>(null)
   const close = () => setOpen(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const isPhone = useIsPhone()
   const List = isPhone ? ItemCards : ItemTable
-  const sorted = items.toSorted((a, b) => a.date.localeCompare(b.date))
 
   return (
     <Card withBorder component="section" aria-labelledby="items-title">
@@ -144,6 +145,7 @@ export function PlannedItems({ store, accounts, items, today }: PlannedItemsProp
             Planned items
           </Title>
           <Button
+            ref={addButton}
             variant="light"
             disabled={accounts.length === 0}
             onClick={() => setOpen({ item: null })}
@@ -161,7 +163,7 @@ export function PlannedItems({ store, accounts, items, today }: PlannedItemsProp
           <List
             store={store}
             accounts={accounts}
-            items={sorted}
+            items={items}
             onEdit={(item) => setOpen({ item })}
           />
         )}
@@ -176,8 +178,13 @@ export function PlannedItems({ store, accounts, items, today }: PlannedItemsProp
             store={store}
             item={open.item}
             accounts={accounts}
+            balances={balances}
             today={today}
             onClose={close}
+            onDeleted={() => {
+              close()
+              addButton.current?.focus()
+            }}
           />
         )}
       </Dialog>

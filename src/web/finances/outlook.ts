@@ -9,8 +9,9 @@ import {
   type PlannedItem,
   type Rate,
 } from '../../shared/model.ts'
-import { formatAmount, formatConverted, toMainCurrency } from './money.ts'
-import { forecast, rangeEnd } from './placeholderForecast.ts'
+import { forecast, rangeEnd } from '../../forecast/index.ts'
+import { createConverter } from '../../forecast/money.ts'
+import { formatAmount, formatConverted } from './money.ts'
 
 interface Line {
   amounts: Cents[]
@@ -85,6 +86,7 @@ export const showAccount = ({ account, amounts, convertedFrom }: AccountLine, da
 
 export function showInMainCurrency({ account, amounts }: AccountLine, day: number, rates: Rate[]) {
   if (account.currency === MAIN_CURRENCY) return null
-  const converted = toMainCurrency(amounts[day] ?? 0, account.currency, rates)
+  const { convert } = createConverter(rates)
+  const converted = convert(amounts[day] ?? 0, account.currency, MAIN_CURRENCY)
   return formatConverted(converted, MAIN_CURRENCY)
 }

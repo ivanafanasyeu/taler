@@ -1,7 +1,8 @@
 import dayjs from 'dayjs'
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import uPlot from 'uplot'
-import { toMainCurrency } from './money.ts'
+import { createConverter } from '../../forecast/money.ts'
+import { MAIN_CURRENCY } from '../../shared/model.ts'
 import type { Outlook } from './outlook.ts'
 import type { LineColors } from './useLineColors.ts'
 
@@ -26,6 +27,7 @@ function dateLabels(times: number[], step: number) {
 
 function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoint: PointHandler) {
   const { days, total, everythingOn, accounts, usedRates } = outlook
+  const { convert } = createConverter(usedRates)
   const units = (amounts: number[]) => amounts.map((cents) => cents / 100)
   const axis = {
     stroke: colors.text,
@@ -35,7 +37,7 @@ function draw(element: HTMLElement, outlook: Outlook, colors: LineColors, onPoin
   }
   const lines = [
     ...accounts.map(({ account, amounts }, i) => ({
-      data: amounts.map((cents) => toMainCurrency(cents, account.currency, usedRates)),
+      data: amounts.map((cents) => convert(cents, account.currency, MAIN_CURRENCY)),
       series: { stroke: colors.accounts[i], width: 1.5 },
     })),
     ...(everythingOn

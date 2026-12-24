@@ -12,8 +12,20 @@ import { buildOutlook } from './outlook.ts'
 import { PlannedItems } from './PlannedItems.tsx'
 import { useToday } from './useToday.ts'
 
+const nameList = new Intl.ListFormat('en-GB')
+
+function describeFailedSwitches(names: string[]) {
+  const quoted = nameList.format(names.map((name) => `“${name}”`))
+  return names.length === 1
+    ? `The switch for ${quoted} went back, because it could not be saved.`
+    : `The switches for ${quoted} went back, because they could not be saved.`
+}
+
 function Loaded({ store }: { store: FinancesStore }) {
-  const { finances, failedSwitch } = useSyncExternalStore(store.subscribe, store.getView)
+  const { finances, failedSwitches, lineSlots } = useSyncExternalStore(
+    store.subscribe,
+    store.getView,
+  )
   const [range, setRange] = useState<ChartRange>('12m')
   const today = useToday()
   const outlook = useMemo(() => buildOutlook(finances, range, today), [finances, range, today])
@@ -22,12 +34,18 @@ function Loaded({ store }: { store: FinancesStore }) {
     <>
       <Grid gap="lg">
         <Grid.Col span={12}>
-          <ForecastCard outlook={outlook} range={range} onRangeChange={setRange} />
+          <ForecastCard
+            outlook={outlook}
+            lineSlots={lineSlots}
+            range={range}
+            onRangeChange={setRange}
+          />
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 8 }}>
           <PlannedItems
             store={store}
             accounts={finances.accounts}
+            balances={finances.balances}
             items={finances.plannedItems}
             today={today}
           />
@@ -41,8 +59,8 @@ function Loaded({ store }: { store: FinancesStore }) {
           />
         </Grid.Col>
       </Grid>
-      {failedSwitch !== null && (
-        <Affix position={{ bottom: 16, left: 16, right: 16 }}>
+      {failedSwitches.length > 0 && (
+        <Affix zIndex={199} position={{ bottom: 16, left: 16, right: 16 }}>
           <Notification
             role="alert"
             color="red"
@@ -50,10 +68,11 @@ function Loaded({ store }: { store: FinancesStore }) {
             maw={480}
             mx="auto"
             title="Not saved"
+            styles={{ description: { color: 'var(--mantine-color-text)' } }}
             closeButtonProps={{ 'aria-label': 'Dismiss' }}
-            onClose={store.dismissFailedSwitch}
+            onClose={store.dismissFailedSwitches}
           >
-            The switch for “{failedSwitch}” went back, because it could not be saved.
+            {describeFailedSwitches(failedSwitches)}
           </Notification>
         </Affix>
       )}

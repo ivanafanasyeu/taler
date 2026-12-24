@@ -21,11 +21,11 @@ const palettes = {
 
 export type LineColors = (typeof palettes)['light']
 
-export function useLineColors(accountCount: number): LineColors {
+export function useLineColors(slots: (number | undefined)[]): LineColors {
   const scheme = useComputedColorScheme('light', { getInitialValueInEffect: false })
   const palette = palettes[scheme]
   return {
     ...palette,
-    accounts: Array.from({ length: accountCount }, (_, i) => palette.accounts[i] ?? palette.more),
+    accounts: slots.map((slot) => palette.accounts[slot ?? -1] ?? palette.more),
   }
 }

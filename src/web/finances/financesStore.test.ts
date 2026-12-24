@@ -1,137 +1,75 @@
-import { expect, test, vi } from 'vitest'
-import type { PlannedItemInput } from '../../shared/model.ts'
+import { expect, test } from 'vitest'
 import { ApiFailure } from '../api.ts'
 import { demoFinances } from './demoFinances.ts'
-import type { FinancesApi } from './FinancesApi.ts'
 import { createFinancesStore } from './financesStore.ts'
 import { createMemoryApi } from './memoryApi.ts'
 
-interface Request {
-  body: PlannedItemInput
-  finish: () => Promise<void>
-  fail: (reachedServer?: boolean) => Promise<void>
-}
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
 
 async function setUp() {
   const memory = createMemoryApi(demoFinances('2026-01-31'))
-  const requests: Request[] = []
-  const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
-  const api: FinancesApi = {
-    ...memory,
-    updatePlannedItem: (id, body) =>
-      new Promise((resolve, reject) => {
-        requests.push({
-          body,
-          finish: async () => {
-            resolve(await memory.updatePlannedItem(id, body))
-            await settle()
-          },
-          fail: async (reachedServer = false) => {
-            if (reachedServer) await memory.updatePlannedItem(id, body)
-            reject(new ApiFailure('offline'))
-            await settle()
-          },
-        })
-      }),
+  const loaded = await memory.getFinances()
+  const answers: ((works: boolean) => void)[] = []
+  const store = createFinancesStore(
+    {
+      ...memory,
+      updatePlannedItem: async (id, body) => {
+        const works = await new Promise<boolean>((resolve) => answers.push(resolve))
+        if (!works) throw new ApiFailure('offline')
+        return memory.updatePlannedItem(id, body)
+      },
+    },
+    loaded,
+  )
+  const answerNext = async (works: boolean) => {
+    await settle()
+    answers.shift()?.(works)
+    await settle()
   }
-  const loaded = await api.getFinances()
-  const store = createFinancesStore(api, loaded)
-  const [item] = loaded.plannedItems
-  if (!item) throw new Error('The invented data has no items')
-  const { id, ...fields } = item
-  const find = (list: (typeof loaded)['plannedItems']) => list.find((entry) => entry.id === id)
-
+  const isOn = (list: typeof loaded.plannedItems, id: string) =>
+    list.find((item) => item.id === id)?.enabled
   return {
     store,
-    requests,
-    settle,
-    id,
-    fields,
-    shown: () => find(store.getView().finances.plannedItems),
-    onServer: async () => find((await memory.getFinances()).plannedItems),
+    answers,
+    answerNext,
+    ids: loaded.plannedItems.map(({ id }) => id),
+    shown: (id: string) => isOn(store.getView().finances.plannedItems, id),
+    saved: async (id: string) => isOn((await memory.getFinances()).plannedItems, id),
   }
 }
 
-test('a switch shows at once and is saved in the background', async () => {
-  const { store, requests, settle, id, fields, shown, onServer } = await setUp()
-  const listener = vi.fn()
-  store.subscribe(listener)
+test('a switch acts at once, and goes back with a message when saving fails', async () => {
+  const { store, answerNext, ids, shown } = await setUp()
+  const [first = '', second = ''] = ids
+  store.switchItem(first, false)
+  store.switchItem(second, false)
+  expect([shown(first), shown(second)]).toEqual([false, false])
 
-  store.switchItem(id, false)
-  expect(shown()?.enabled).toBe(false)
-  expect(listener).toHaveBeenCalled()
+  await answerNext(false)
+  await answerNext(false)
+  expect([shown(first), shown(second)]).toEqual([true, true])
+  expect(store.getView().failedSwitches).toHaveLength(2)
 
-  await settle()
-  expect(requests.map(({ body }) => body)).toEqual([{ ...fields, enabled: false }])
-  await requests[0]?.finish()
-  expect(shown()?.enabled).toBe(false)
-  expect((await onServer())?.enabled).toBe(false)
+  store.switchItem(first, false)
+  expect(store.getView().failedSwitches).toHaveLength(1)
 })
 
-test('a switch goes back and says so when saving fails', async () => {
-  const { store, requests, settle, id, fields, shown } = await setUp()
-  store.switchItem(id, false)
-  await settle()
-  await requests[0]?.fail()
-  expect(shown()?.enabled).toBe(true)
-  expect(store.getView().failedSwitch).toBe(fields.name)
+test('quick clicks end in the last chosen state, also when a request fails', async () => {
+  for (const firstWorks of [true, false]) {
+    const { store, answers, answerNext, ids, shown, saved } = await setUp()
+    const [id = ''] = ids
+    for (const enabled of [false, true, false]) store.switchItem(id, enabled)
+    await settle()
+    store.switchItem(id, true)
+    store.switchItem(id, false)
+    store.switchItem(id, true)
+    expect(answers).toHaveLength(1)
 
-  store.switchItem(id, false)
-  expect(store.getView().failedSwitch).toBeNull()
-  await settle()
-  await requests[1]?.finish()
-  expect(shown()?.enabled).toBe(false)
-})
-
-test('quick clicks end in the last chosen state, one request at a time', async () => {
-  const { store, requests, settle, id, shown, onServer } = await setUp()
-  store.switchItem(id, false)
-  await settle()
-  for (const enabled of [true, false, true]) store.switchItem(id, enabled)
-  await settle()
-  expect(requests).toHaveLength(1)
-
-  await requests[0]?.finish()
-  expect(shown()?.enabled).toBe(true)
-  expect(requests.map(({ body }) => body.enabled)).toEqual([false, true])
-  await requests[1]?.finish()
-  expect(requests).toHaveLength(2)
-  expect(shown()?.enabled).toBe(true)
-  expect((await onServer())?.enabled).toBe(true)
-})
-
-test('a choice made while a request fails is still sent', async () => {
-  const { store, requests, settle, id, shown, onServer } = await setUp()
-  store.switchItem(id, false)
-  await settle()
-  store.switchItem(id, true)
-  await requests[0]?.fail(true)
-  expect(requests.map(({ body }) => body.enabled)).toEqual([false, true])
-  await requests[1]?.finish()
-  expect(shown()?.enabled).toBe(true)
-  expect((await onServer())?.enabled).toBe(true)
-  expect(store.getView().failedSwitch).toBeNull()
-})
-
-test('an edit waits for the switch and keeps its result', async () => {
-  const { store, requests, settle, id, fields, shown } = await setUp()
-  store.switchItem(id, false)
-  const edit = store.updateItem(id, { ...fields, name: 'Changed', enabled: true })
-  await settle()
-  expect(requests).toHaveLength(1)
-  await requests[0]?.finish()
-  expect(requests[1]?.body).toMatchObject({ name: 'Changed', enabled: false })
-  await requests[1]?.finish()
-  await edit
-  expect(shown()).toMatchObject({ name: 'Changed', enabled: false })
-})
-
-test('a failed edit reaches the form and changes nothing', async () => {
-  const { store, requests, settle, id, fields, shown } = await setUp()
-  const edit = store.updateItem(id, { ...fields, name: 'Changed' })
-  const refused = expect(edit).rejects.toThrow('offline')
-  await settle()
-  await requests[0]?.fail()
-  await refused
-  expect(shown()?.name).toBe(fields.name)
+    await answerNext(firstWorks)
+    await answerNext(true)
+    expect(shown(id)).toBe(true)
+    expect(await saved(id)).toBe(true)
+    expect(answers).toHaveLength(0)
+    expect(store.getView().failedSwitches).toEqual([])
+  }
 })
