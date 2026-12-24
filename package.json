@@ -8,6 +8,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
     "leak-check": "scripts/leak-check.sh all",
-    "test:hooks": "scripts/leak-check.test.sh"
+    "test:hooks": "scripts/leak-check.test.sh",
+    "test:workflows": "scripts/workflows.test.sh"
   }
 }

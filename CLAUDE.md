@@ -23,3 +23,4 @@ A private, single-user app that forecasts savings from planned transactions. The
 
 - `npm run test:hooks` tests the git hooks.
 - `npm run leak-check` checks the whole history.
+- `npm run test:workflows` checks that GitHub Actions are pinned and read-only.
