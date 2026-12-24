@@ -1,7 +1,8 @@
 import { currencies, MAIN_CURRENCY, type Cents, type Currency, type Rate } from '../shared/model.ts'
 
 const roundCents = (value: number): Cents => {
-  const cents = Math.sign(value) * Math.round(Math.abs(value))
+  // An exact half can arrive a hair too small, such as 100 * 4.435 = 443.49999999999994.
+  const cents = Math.sign(value) * Math.round(Math.abs(value) * (1 + 4 * Number.EPSILON))
   return cents === 0 ? 0 : cents
 }
 
