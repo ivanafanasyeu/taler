@@ -17,7 +17,7 @@ export function fieldErrors(error: ZodError): Record<string, string> {
     const field = String(issue.path.at(-1))
     let message = messages[field] ?? issue.message
     if (issue.code === 'custom') message = issue.message
-    if (field === 'amount' && (issue.code === 'too_small' || issue.code === 'too_big')) {
+    if (/^(a|toA)mount$/.test(field) && (issue.code === 'too_small' || issue.code === 'too_big')) {
       const needsMore = issue.code === 'too_small' && issue.minimum === 0
       message = needsMore ? 'Enter an amount above 0' : 'This amount is too large'
     }

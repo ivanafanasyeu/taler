@@ -16,6 +16,12 @@ export interface FinancesApi {
     body: RouteBody<'setBalance'>,
   ) => Promise<RouteResponse<'setBalance'>>
   deleteBalance: (id: Id, date: IsoDate) => Promise<void>
+  createCategory: (body: RouteBody<'createCategory'>) => Promise<RouteResponse<'createCategory'>>
+  updateCategory: (
+    id: Id,
+    body: RouteBody<'updateCategory'>,
+  ) => Promise<RouteResponse<'updateCategory'>>
+  deleteCategory: (id: Id) => Promise<void>
   createPlannedItem: (
     body: RouteBody<'createPlannedItem'>,
   ) => Promise<RouteResponse<'createPlannedItem'>>

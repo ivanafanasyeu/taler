@@ -1,6 +1,6 @@
 import { Button, Card, Group, Stack, Text, Title } from '@mantine/core'
 import { useRef, useState } from 'react'
-import type { Account, Balance, IsoDate, PlannedItem } from '../../../shared/model.ts'
+import type { Account, Balance, Category, IsoDate, PlannedItem } from '../../../shared/model.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
 import { useIsPhone } from '../../hooks/useIsPhone.ts'
 import { Dialog } from '../common/Dialog.tsx'
@@ -12,6 +12,7 @@ interface PlannedItemsCardProps {
   store: FinancesStore
   accounts: Account[]
   balances: Balance[]
+  categories: Category[]
   items: PlannedItem[]
   today: IsoDate
 }
@@ -20,6 +21,7 @@ export function PlannedItemsCard({
   store,
   accounts,
   balances,
+  categories,
   items,
   today,
 }: PlannedItemsCardProps) {
@@ -48,13 +50,14 @@ export function PlannedItemsCard({
         {items.length === 0 ? (
           <Text c="dimmed">
             {accounts.length === 0
-              ? 'Add an account first, then plan income and spending here.'
+              ? 'Add an account first, then plan income and expenses here.'
               : 'Nothing planned yet.'}
           </Text>
         ) : (
           <List
             store={store}
             accounts={accounts}
+            categories={categories}
             items={items}
             onEdit={(item) => setOpen({ item })}
           />
@@ -71,6 +74,7 @@ export function PlannedItemsCard({
             item={open.item}
             accounts={accounts}
             balances={balances}
+            categories={categories}
             today={today}
             onClose={close}
             onDeleted={() => {

@@ -4,6 +4,7 @@ import type { Finances, Id, PlannedItemInput } from '../../shared/model.ts'
 import { ApiFailure } from './client.ts'
 import type { FinancesApi } from './FinancesApi.ts'
 import { fieldErrors } from '../helpers/fieldErrors.ts'
+import { crossesCurrencies } from '../helpers/transfers.ts'
 
 function check<T>(schema: ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value)
@@ -26,6 +27,17 @@ export function createMemoryApi(start: Finances): FinancesApi {
       if (item[field] !== null && !data.accounts.some(({ id }) => id === item[field])) {
         throw new ApiFailure('invalid', { [field]: 'This account no longer exists' })
       }
+    }
+    if (
+      item.categoryId !== null &&
+      !data.categories.some(({ id, kind }) => id === item.categoryId && kind === item.kind)
+    ) {
+      throw new ApiFailure('invalid', { categoryId: 'This category no longer exists' })
+    }
+    if (crossesCurrencies(item, data.accounts) !== (item.toAmount !== null)) {
+      throw new ApiFailure('invalid', {
+        toAmount: 'Only a transfer between two currencies has a second amount',
+      })
     }
     return item
   }
@@ -74,6 +86,25 @@ export function createMemoryApi(start: Finances): FinancesApi {
       if (!balance) throw new ApiFailure('not_found')
       if (own.length === 1) throw new ApiFailure('conflict')
       data.balances = data.balances.filter((entry) => entry !== balance)
+    },
+
+    createCategory: async (body) => {
+      const category = { id: crypto.randomUUID(), ...check(routes.createCategory.body, body) }
+      data.categories.push(category)
+      return { ...category }
+    },
+
+    updateCategory: async (id, body) => {
+      const category = find(data.categories, id)
+      return { ...Object.assign(category, check(routes.updateCategory.body, body)) }
+    },
+
+    deleteCategory: async (id) => {
+      find(data.categories, id)
+      data.categories = data.categories.filter((category) => category.id !== id)
+      for (const item of data.plannedItems) {
+        if (item.categoryId === id) item.categoryId = null
+      }
     },
 
     createPlannedItem: async (body) => {

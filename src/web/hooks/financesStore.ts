@@ -1,5 +1,12 @@
 import type { RouteBody } from '../../shared/api.ts'
-import type { Finances, Id, IsoDate, PlannedItem, PlannedItemInput } from '../../shared/model.ts'
+import type {
+  Category,
+  Finances,
+  Id,
+  IsoDate,
+  PlannedItem,
+  PlannedItemInput,
+} from '../../shared/model.ts'
 import { ApiFailure } from '../api/client.ts'
 import type { FinancesApi } from '../api/FinancesApi.ts'
 import { assignSlots, type LineSlots } from '../helpers/lineSlots.ts'
@@ -17,10 +24,24 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const sort = (finances: Finances): Finances => ({
   ...finances,
   accounts: finances.accounts.toSorted((a, b) => compare(a.name, b.name) || compare(a.id, b.id)),
+  categories: finances.categories.toSorted(
+    (a, b) => compare(a.name, b.name) || compare(a.id, b.id),
+  ),
   plannedItems: finances.plannedItems.toSorted(
     (a, b) => compare(a.date, b.date) || compare(a.name, b.name) || compare(a.id, b.id),
   ),
 })
+
+/** An answer for an item can arrive after its category is gone. */
+const dropMissingCategories = (finances: Finances): Finances => {
+  const known = new Set(finances.categories.map(({ id }) => id))
+  return {
+    ...finances,
+    plannedItems: finances.plannedItems.map((item) =>
+      item.categoryId === null || known.has(item.categoryId) ? item : { ...item, categoryId: null },
+    ),
+  }
+}
 
 /**
  * Keeps what the server saved apart from the switches the user wants. An update sends the whole
@@ -40,7 +61,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
   const listeners = new Set<() => void>()
 
   const update = (change: Partial<Finances> = {}) => {
-    saved = sort({ ...saved, ...change })
+    saved = sort(dropMissingCategories({ ...saved, ...change }))
     const plannedItems = saved.plannedItems.map((item) => ({
       ...item,
       enabled: wanted.get(item.id) ?? item.enabled,
@@ -164,6 +185,19 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
         await write(() => api.deletePlannedItem(id))
         update({ plannedItems: saved.plannedItems.filter((item) => item.id !== id) })
       }),
+
+    createCategory: async (body: RouteBody<'createCategory'>) => {
+      const category = await write(() => api.createCategory(body))
+      update({ categories: [...saved.categories, category] })
+    },
+    updateCategory: async (id: Id, { name, icon, color }: Omit<Category, 'id' | 'kind'>) => {
+      const category = await write(() => api.updateCategory(id, { name, icon, color }))
+      update({ categories: saved.categories.map((other) => (other.id === id ? category : other)) })
+    },
+    deleteCategory: async (id: Id) => {
+      await write(() => api.deleteCategory(id))
+      update({ categories: saved.categories.filter((category) => category.id !== id) })
+    },
 
     createAccount: async (body: RouteBody<'createAccount'>) => {
       const account = await write(() => api.createAccount(body))

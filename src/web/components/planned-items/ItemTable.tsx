@@ -1,21 +1,24 @@
 import { Table } from '@mantine/core'
-import type { Account, PlannedItem } from '../../../shared/model.ts'
+import type { Account, Category, PlannedItem } from '../../../shared/model.ts'
 import { showDate } from '../../helpers/dates.ts'
-import { showItemAccounts, showItemAmount, showRepeat } from '../../helpers/labels.ts'
+import { showItemAccounts, showRepeat } from '../../helpers/labels.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
 import { EditItemButton } from './EditItemButton.tsx'
+import { ItemAmount } from './ItemAmount.tsx'
+import { ItemCategory } from './ItemCategory.tsx'
 import { ItemSwitch } from './ItemSwitch.tsx'
 
 export interface ItemListProps {
   store: FinancesStore
   accounts: Account[]
+  categories: Category[]
   items: PlannedItem[]
   onEdit: (item: PlannedItem) => void
 }
 
 export const inkOf = (item: PlannedItem) => (item.enabled ? undefined : 'dimmed')
 
-export function ItemTable({ store, accounts, items, onEdit }: ItemListProps) {
+export function ItemTable({ store, accounts, categories, items, onEdit }: ItemListProps) {
   return (
     <Table verticalSpacing="sm" aria-labelledby="items-title">
       <Table.Thead>
@@ -35,12 +38,12 @@ export function ItemTable({ store, accounts, items, onEdit }: ItemListProps) {
             <Table.Td>
               <ItemSwitch store={store} item={item} />
             </Table.Td>
-            <Table.Td style={{ overflowWrap: 'anywhere' }}>{item.name}</Table.Td>
-            <Table.Td
-              ta="right"
-              style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
-            >
-              {showItemAmount(item)}
+            <Table.Td style={{ overflowWrap: 'anywhere' }}>
+              {item.name}
+              <ItemCategory item={item} categories={categories} />
+            </Table.Td>
+            <Table.Td ta="right" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              <ItemAmount item={item} accounts={accounts} />
             </Table.Td>
             <Table.Td style={{ whiteSpace: 'nowrap' }}>{showDate(item.date)}</Table.Td>
             <Table.Td>{showRepeat(item)}</Table.Td>
