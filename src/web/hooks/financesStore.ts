@@ -19,8 +19,6 @@ export interface FinancesView {
   lineSlots: LineSlots
 }
 
-const FRESH_FOR = 60_000
-
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** The order in which the server returns them, so nothing moves after a reload. */
@@ -93,7 +91,6 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
   let refreshing = false
 
   let isBehind = false
-  let loadedAt = Date.now()
 
   /** Another device can have moved the item to an account or category this page does not know. */
   const addWhatItUses = (item: PlannedItem, latest: Finances) => {
@@ -125,7 +122,6 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       for (const { id, inTotal } of latest.accounts) {
         if (failed.get(id) === inTotal) failed.delete(id)
       }
-      loadedAt = Date.now()
       update(latest)
     } else {
       isBehind = true
@@ -152,10 +148,6 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     running += 1
     try {
       return await send()
-    } catch (error) {
-      // The change may still have been saved, so the next return to the page loads everything.
-      loadedAt = 0
-      throw error
     } finally {
       running -= 1
       catchUp()
@@ -238,9 +230,6 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
 
   return {
     getView: () => view,
-    refreshIfOld: () => {
-      if (Date.now() - loadedAt >= FRESH_FOR) void refresh()
-    },
     subscribe: (listener: () => void) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)

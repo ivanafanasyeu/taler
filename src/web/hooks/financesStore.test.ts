@@ -68,27 +68,12 @@ test('a switch acts at once, and goes back with a message when saving fails', as
   expect(store.getView().failedSwitches).toHaveLength(1)
 
   await answerNext('lost')
-  store.refreshIfOld()
-  await settle()
-  expect(shown(first)).toBe(false)
-  expect(store.getView().failedSwitches).toHaveLength(1)
-})
+  expect(store.getView().failedSwitches).toHaveLength(2)
 
-test('coming back loads everything again only after a minute', async () => {
-  const { store, memory } = await setUp()
-  const accountCount = () => store.getView().finances.accounts.length
-  const before = accountCount()
-  const balance = { date: '2026-01-31', amount: 500 }
-  await memory.createAccount({ name: 'New', currency: 'EUR', balance })
-
-  store.refreshIfOld()
-  await settle()
-  expect(accountCount()).toBe(before)
-
-  await vi.advanceTimersByTimeAsync(60_000)
-  store.refreshIfOld()
-  await settle()
-  expect(accountCount()).toBe(before + 1)
+  store.switchItem(second, false)
+  await answerNext('saved')
+  expect([shown(first), shown(second)]).toEqual([false, false])
+  expect(store.getView().failedSwitches).toEqual([])
 })
 
 test('an account leaves the total at once, keeps a new name, and comes back when saving fails', async () => {
