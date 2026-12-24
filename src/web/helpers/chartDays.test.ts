@@ -27,10 +27,14 @@ test('the chart steps by day, week or month, and keeps the first and last day', 
 })
 
 test('the shown amounts belong to the shown days', () => {
-  const daily = buildOutlook(demoFinances(today), '6m', today)
-  const weekly = buildOutlook(demoFinances(today), '12m', today)
+  const demo = demoFinances(today)
+  const plannedItems = demo.plannedItems.map((one, index) => ({ ...one, enabled: index > 0 }))
+  const daily = buildOutlook({ ...demo, plannedItems }, '6m', today)
+  const weekly = buildOutlook({ ...demo, plannedItems }, '12m', today)
   for (const [index, day] of weekly.days.entries()) {
     const sameDay = daily.days.indexOf(day)
-    if (sameDay >= 0) expect(weekly.total.amounts[index]).toBe(daily.total.amounts[sameDay])
+    if (sameDay < 0) continue
+    expect(weekly.total.amounts[index]).toBe(daily.total.amounts[sameDay])
+    expect(weekly.everythingOn?.amounts[index]).toBe(daily.everythingOn?.amounts[sameDay])
   }
 })
