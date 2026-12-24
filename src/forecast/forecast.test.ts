@@ -68,6 +68,17 @@ describe('the result', () => {
     expect(result.total).toEqual([0, 0, 0])
   })
 
+  test('the total leaves out an account that is not counted, also when money moves there', () => {
+    const fields: Partial<ForecastInput> = {
+      accounts: [account('a', 'PLN'), { ...account('b'), inTotal: false }],
+      balances: [balance('a', '2027-01-10', 4_000), balance('b', '2027-01-10', 700)],
+      plannedItems: [item({ amount: 400, fromAccountId: 'a', toAccountId: 'b', toAmount: 90 })],
+    }
+    const { total, accounts } = forecast(input(fields))
+    expect([total[0], total.at(-1)]).toEqual([1_000, 900])
+    expect(accounts.map(({ amounts }) => amounts.at(-1))).toEqual([3_600, 790])
+  })
+
   test('lists accounts in the order they were given', () => {
     const result = forecast(
       input({

@@ -22,7 +22,7 @@ async function databaseBeforeCategories() {
   return db
 }
 
-test('older planned items move to the currency of their account', async () => {
+test('older planned items move to the currency of their account, and the total counts every account', async () => {
   const db = await databaseBeforeCategories()
   const client = db.$client
   await client.execute(
@@ -72,5 +72,7 @@ test('older planned items move to the currency of their account', async () => {
       enabled: index % 2,
     })),
   )
+  const accounts = await client.execute('select in_total from accounts')
+  expect(accounts.rows.map((row) => row.in_total)).toEqual([1, 1, 1, 1])
   client.close()
 })

@@ -4,6 +4,7 @@ import { categoryColors, type Category } from '../../../shared/model.ts'
 import { kindLabels } from '../../helpers/labels.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
 import { Dialog } from '../common/Dialog.tsx'
+import { EditButton } from '../common/EditButton.tsx'
 import { CategoryForm } from './CategoryForm.tsx'
 import { CategoryIcon } from './CategoryIcon.tsx'
 
@@ -34,20 +35,12 @@ export function CategoryGroup({ store, kind, categories }: CategoryGroupProps) {
         {categories.length === 0 && <Text c="dimmed">No categories yet.</Text>}
         <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
           {categories.map((category) => (
-            <Group key={category.id} component="li" wrap="nowrap" gap="sm">
+            <Group key={category.id} component="li" wrap="nowrap" gap="sm" mr={-8}>
               <CategoryIcon category={category} size={22} />
               <Text flex={1} style={{ overflowWrap: 'anywhere' }}>
                 {category.name}
               </Text>
-              <Button
-                size="compact-md"
-                variant="subtle"
-                flex="none"
-                aria-label={`Edit ${category.name}`}
-                onClick={() => setOpen({ category })}
-              >
-                Edit
-              </Button>
+              <EditButton name={category.name} onClick={() => setOpen({ category })} />
             </Group>
           ))}
         </Stack>

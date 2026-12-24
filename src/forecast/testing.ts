@@ -5,6 +5,7 @@ export const account = (id: Id, currency: Currency = 'EUR') => ({
   id,
   name: `Account ${id}`,
   currency,
+  inTotal: true,
 })
 
 export const balance = (accountId: Id, date: IsoDate, amount: number): Balance => ({

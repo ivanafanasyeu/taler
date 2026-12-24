@@ -11,7 +11,7 @@ Stage 1 is done when you can log in, enter your accounts and planned transaction
 | In stage 1 | Left for later |
 | --- | --- |
 | Accounts with a balance on a given date, entered by hand | Bank connections and imports |
-| Planned income and spending, one-off or repeating | Daily spending tracking |
+| Planned income and spending, one-off or repeating, in a list with pages, a filter and sorting by date | Daily spending tracking |
 | Transfers between your own accounts | Investment returns and interest |
 | Chart of total balance and of each account, for 3, 6 or 12 months, this year, or all time | Text input and questions about your finances |
 | Categories for income and for expenses, with a pie chart of each |  |
@@ -75,7 +75,7 @@ The exact fields are in `src/shared/model.ts`, the routes in `src/shared/api.ts`
 
 | Table | Main fields |
 | --- | --- |
-| accounts | name, currency |
+| accounts | name, currency, whether the total counts it |
 | balances | account, date, amount |
 | categories | kind (income or expense), name, icon, colour |
 | planned\_items | kind, name, amount, from account, to account, arriving amount, category, date, repeat rule, end date, enabled |
@@ -89,12 +89,13 @@ A planned item is income into an account, an expense from an account, or a trans
 4. Items repeat weekly, monthly or yearly, at any interval. A monthly item on the 31st falls on the last day of shorter months.
 5. Amounts are stored as whole cents in their own currency, and converted only for display. An item is always in the currency of its account. For a transfer between two currencies, you enter both amounts yourself.
 6. Each planned item has an on/off switch in its table row, and the forecast uses only the items that are on. While any item is off, the chart shows a second, lighter line with everything switched on. The chart changes at once and the switch is saved in the background, with no save button. If saving fails, the switch goes back and the app says so.
-7. A new account starts with the balance you enter, or 0. Its only balance can't be deleted. Without any accounts, the total is 0. An account has at most one balance per day.
+7. A new account starts with the balance you enter, or 0. Its only balance can't be deleted. Without any accounts in it, the total is 0. An account has at most one balance per day.
 8. An account's currency can't be changed. An account can be deleted once no planned item uses it.
-9. An amount converted with an exchange rate is shown with “~” in front, such as ~1,250 EUR. This includes the total when any account is not in EUR.
-10. Income and expenses have separate categories. You edit the name, icon and colour of each in the settings. An item without a category counts as “No category”. Deleting a category keeps its items.
-11. Two pie charts show income and expenses by category, in EUR, for the chosen range. They count every time an item happens in that range. Transfers, money taken out of taler and items that are switched off do not count.
-12. The pie charts can also look back: “this year” starts on 1 January, and “all” starts with the earliest planned item. The other ranges start today.
+9. An amount converted with an exchange rate is shown with “~” in front, such as ~1,250 EUR. This includes the total when any account counted in it is not in EUR.
+10. Each account has a switch that takes it out of the total, for example for money you put aside. It keeps its own line in the chart, and its income and expenses still count in the pie charts. A transfer from a counted account to one that is not counted lowers the total.
+11. Income and expenses have separate categories. You edit the name, icon and colour of each in the settings. An item without a category counts as “No category”. Deleting a category keeps its items.
+12. Two pie charts show income and expenses by category, in EUR, for the chosen range. They count every time an item happens in that range. Transfers, money taken out of taler and items that are switched off do not count.
+13. The pie charts can also look back: “this year” starts on 1 January, and “all” starts with the earliest planned item. The other ranges start today.
 
 For example, with 10,000 today, 500 saved each month and a 3,000 vacation in month 6, the balance after 12 months is 13,000. With the vacation switched off it is 16,000. The chart shows both lines.
 
@@ -109,7 +110,7 @@ Rates come from [Frankfurter](https://frankfurter.dev), which is free, needs no 
 
 ### Chart ranges
 
-The buttons are 3 months, 6 months, 12 months, this year and all. The chart opens on 12 months.
+The buttons are 3 months, 6 months, 12 months, this year and all. The chart opens on 12 months. It has a point for every day up to 6 months, for the end of every week up to 2 years, and for the end of every month beyond that. The first and last day are always there.
 
 “All” runs to the last date in your planned items, and to at least 12 months from today. An item that repeats forever has no last date, so it does not stretch the chart by itself.
 

@@ -1,18 +1,13 @@
 import { Card, Grid, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { useState } from 'react'
 import type { ChartRange } from '../../../shared/forecast.ts'
+import type { Id } from '../../../shared/model.ts'
 import { showDate } from '../../helpers/dates.ts'
 import type { LineSlots } from '../../helpers/lineSlots.ts'
-import {
-  showAccount,
-  showInMainCurrency,
-  showTotal,
-  type AccountLine,
-  type Outlook,
-} from '../../helpers/outlook.ts'
+import { showAccount, showTotal, type AccountLine, type Outlook } from '../../helpers/outlook.ts'
 import { useLineColors } from '../../hooks/useLineColors.ts'
+import { DayValues } from './DayValues.tsx'
 import { ForecastChart } from './ForecastChart.tsx'
-import { ValueRow } from './ValueRow.tsx'
 
 const ranges: { value: ChartRange; label: string }[] = [
   { value: '3m', label: '3 mo' },
@@ -22,17 +17,26 @@ const ranges: { value: ChartRange; label: string }[] = [
   { value: 'all', label: 'All' },
 ]
 
+const nameList = new Intl.ListFormat('en-GB')
+
 interface ForecastCardProps {
   outlook: Outlook
   lineSlots: LineSlots
   range: ChartRange
   onRangeChange: (range: ChartRange) => void
+  onCount: (accountId: Id, inTotal: boolean) => void
 }
 
-export function ForecastCard({ outlook, lineSlots, range, onRangeChange }: ForecastCardProps) {
+export function ForecastCard({
+  outlook,
+  lineSlots,
+  range,
+  onRangeChange,
+  onCount,
+}: ForecastCardProps) {
   const [pointed, setPointed] = useState<number | null>(null)
   const colors = useLineColors(outlook.accounts.map(({ account }) => lineSlots.get(account.id)))
-  const { days, total, everythingOn, accounts, usedRates } = outlook
+  const { days, total, everythingOn, accounts, leftOut, usedRates } = outlook
   const last = days.length - 1
   const day = Math.min(pointed ?? last, last)
   const dateOf = (index: number) => showDate(days[index] ?? '')
@@ -60,6 +64,11 @@ export function ForecastCard({ outlook, lineSlots, range, onRangeChange }: Forec
             <Text fz={32} fw={600} lh={1.2} data-testid="total-today">
               {showTotal(total, 0)}
             </Text>
+            {leftOut.length > 0 && (
+              <Text c="dimmed" size="sm" style={{ overflowWrap: 'anywhere' }}>
+                Without {nameList.format(leftOut)}
+              </Text>
+            )}
           </div>
           <SegmentedControl
             className="chart-range"
@@ -70,7 +79,7 @@ export function ForecastCard({ outlook, lineSlots, range, onRangeChange }: Forec
           />
         </Group>
         <Grid gap="lg" align="center">
-          <Grid.Col span={{ base: 12, md: 8.5 }}>
+          <Grid.Col span={{ base: 12, md: 8 }}>
             <ForecastChart
               outlook={outlook}
               colors={colors}
@@ -79,31 +88,12 @@ export function ForecastCard({ outlook, lineSlots, range, onRangeChange }: Forec
               onPoint={setPointed}
             />
           </Grid.Col>
-          <Grid.Col span={{ base: 12, md: 3.5 }}>
+          <Grid.Col span={{ base: 12, md: 4 }}>
             <Stack gap="xs">
               <Text fw={600} data-testid="shown-day">
                 {dateOf(day)}
               </Text>
-              <Stack component="ul" gap="xs" m={0} p={0} style={{ listStyle: 'none' }}>
-                <ValueRow strong color={colors.total} name="Total" value={showTotal(total, day)} />
-                {everythingOn && (
-                  <ValueRow
-                    dashed
-                    color={colors.everythingOn}
-                    name="Total with everything on"
-                    value={showTotal(everythingOn, day)}
-                  />
-                )}
-                {accounts.map((line, i) => (
-                  <ValueRow
-                    key={line.account.id}
-                    color={colors.accounts[i] ?? colors.total}
-                    name={line.account.name}
-                    value={showAccount(line, day)}
-                    detail={showInMainCurrency(line, day, usedRates)}
-                  />
-                ))}
-              </Stack>
+              <DayValues outlook={outlook} colors={colors} day={day} onCount={onCount} />
             </Stack>
           </Grid.Col>
         </Grid>

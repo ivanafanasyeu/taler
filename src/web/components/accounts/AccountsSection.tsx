@@ -1,42 +1,41 @@
 import { Button, Card, Group, Stack, Text, Title } from '@mantine/core'
-import { useRef, useState } from 'react'
-import type { Account, Balance, IsoDate } from '../../../shared/model.ts'
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { Account } from '../../../shared/model.ts'
 import { startBalance } from '../../helpers/balances.ts'
 import { showDate } from '../../helpers/dates.ts'
 import { formatAmount } from '../../helpers/money.ts'
-import { showAccount, type AccountLine } from '../../helpers/outlook.ts'
+import { buildOutlook, showAccount } from '../../helpers/outlook.ts'
 import type { FinancesStore } from '../../hooks/financesStore.ts'
+import { useToday } from '../../hooks/useToday.ts'
 import { Dialog } from '../common/Dialog.tsx'
+import { EditButton } from '../common/EditButton.tsx'
 import { BalanceForm } from './BalanceForm.tsx'
 import { EditAccountForm } from './EditAccountForm.tsx'
 import { NewAccountForm } from './NewAccountForm.tsx'
 
-interface AccountsCardProps {
-  store: FinancesStore
-  lines: AccountLine[]
-  balances: Balance[]
-  today: IsoDate
-}
-
 type OpenForm = { form: 'new' } | { form: 'balance' | 'edit'; account: Account }
 
-export function AccountsCard({ store, lines, balances, today }: AccountsCardProps) {
+export function AccountsSection({ store }: { store: FinancesStore }) {
+  const { finances } = useSyncExternalStore(store.subscribe, store.getView)
+  const today = useToday()
+  const { balances } = finances
+  const lines = useMemo(() => buildOutlook(finances, '3m', today).accounts, [finances, today])
   const [open, setOpen] = useState<OpenForm | null>(null)
   const close = () => setOpen(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const titles = { new: 'Add an account', edit: 'Edit account' }
 
   return (
-    <Card withBorder component="section" aria-labelledby="accounts-title">
-      <Stack>
-        <Group justify="space-between">
-          <Title order={2} size="h3" id="accounts-title">
-            Accounts
-          </Title>
-          <Button ref={addButton} variant="light" onClick={() => setOpen({ form: 'new' })}>
-            Add account
-          </Button>
-        </Group>
+    <Stack component="section" aria-labelledby="accounts-title">
+      <Group justify="space-between">
+        <Title order={2} id="accounts-title">
+          Accounts
+        </Title>
+        <Button ref={addButton} variant="light" onClick={() => setOpen({ form: 'new' })}>
+          Add account
+        </Button>
+      </Group>
+      <Card withBorder>
         {lines.length === 0 && <Text c="dimmed">Add an account to start your forecast.</Text>}
         <Stack component="ul" gap="md" m={0} p={0} style={{ listStyle: 'none' }}>
           {lines.map((line) => {
@@ -58,7 +57,7 @@ export function AccountsCard({ store, lines, balances, today }: AccountsCardProp
                     {showDate(latest.date)}
                   </Text>
                 )}
-                <Group gap="xs" mt={4} ml={-12}>
+                <Group justify="space-between" mt={4} ml={-12} mr={-8}>
                   <Button
                     size="compact-md"
                     variant="subtle"
@@ -67,20 +66,16 @@ export function AccountsCard({ store, lines, balances, today }: AccountsCardProp
                   >
                     Enter balance
                   </Button>
-                  <Button
-                    size="compact-md"
-                    variant="subtle"
-                    aria-label={`Edit ${account.name}`}
+                  <EditButton
+                    name={account.name}
                     onClick={() => setOpen({ form: 'edit', account })}
-                  >
-                    Edit
-                  </Button>
+                  />
                 </Group>
               </li>
             )
           })}
         </Stack>
-      </Stack>
+      </Card>
       <Dialog
         title={
           open?.form === 'balance' ? `Balance of ${open.account.name}` : titles[open?.form ?? 'new']
@@ -110,6 +105,6 @@ export function AccountsCard({ store, lines, balances, today }: AccountsCardProp
           />
         )}
       </Dialog>
-    </Card>
+    </Stack>
   )
 }

@@ -18,7 +18,7 @@ export interface ForecastResult {
  * - A monthly item on the 31st falls on the last day of shorter months and returns to the 31st.
  *   A yearly item on 29 February falls on the 28th in other years.
  * - An item takes `amount` from one account and adds `toAmount`, or `amount` without one, to the
- *   other. Only the total uses `rates`.
+ *   other. Only the total uses `rates`, and it adds up only the accounts with `inTotal`.
  */
 export type Forecast = (input: ForecastInput) => ForecastResult
 

@@ -80,6 +80,15 @@ test('balances can be negative, but not beyond exact integers', () => {
   expect(centsSchema.safeParse(Number.MAX_SAFE_INTEGER).success).toBe(false)
 })
 
+test('an account can change its name or its place in the total, but not nothing', () => {
+  const { body } = routes.updateAccount
+  for (const change of [{ name: 'A' }, { inTotal: false }, { name: 'A', inTotal: true }]) {
+    expect(body.safeParse(change).success).toBe(true)
+  }
+  expect(body.safeParse({}).success).toBe(false)
+  expect(body.safeParse({ currency: 'EUR' }).success).toBe(false)
+})
+
 test('EUR has no rate', () => {
   const rate = { perEuro: 4.435, date: '2026-12-24' }
   expect(rateSchema.safeParse({ ...rate, currency: 'PLN' }).success).toBe(true)

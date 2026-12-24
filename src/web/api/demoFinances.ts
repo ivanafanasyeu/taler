@@ -48,9 +48,9 @@ export function demoFinances(today: IsoDate): Finances {
 
   return {
     accounts: [
-      { id: everyday, name: 'Everyday', currency: 'EUR' },
-      { id: savings, name: 'Savings', currency: 'EUR' },
-      { id: travel, name: 'Travel', currency: 'PLN' },
+      { id: everyday, name: 'Everyday', currency: 'EUR', inTotal: true },
+      { id: savings, name: 'Savings', currency: 'EUR', inTotal: true },
+      { id: travel, name: 'Travel', currency: 'PLN', inTotal: true },
     ],
     balances: [
       { accountId: everyday, date: today, amount: 1_840_50 },
@@ -173,6 +173,15 @@ export function demoFinances(today: IsoDate): Finances {
         fromAccountId: savings,
         categoryId: trips,
         date: inMonths(6),
+      }),
+      item({
+        id: id(25),
+        kind: 'expense',
+        name: 'Bicycle repair',
+        amount: 85_00,
+        fromAccountId: everyday,
+        categoryId: transport,
+        date: inDays(-20),
       }),
     ],
     rates: [

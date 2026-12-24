@@ -29,6 +29,13 @@
       "when": 1798134912938,
       "tag": "0003_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798140741357,
+      "tag": "0004_accounts_in_total",
+      "breakpoints": true
     }
   ]
 }

@@ -34,7 +34,7 @@ const accountInputSchema = accountSchema.pick({ name: true, currency: true }).ex
 })
 
 export const exportSchema = financesSchema.extend({
-  version: z.literal(2),
+  version: z.literal(3),
   exportedAt: z.iso.datetime(),
 })
 
@@ -139,6 +139,7 @@ export const routes = {
     body: null,
     response: financesSchema,
   },
+  /** The total counts a new account. */
   createAccount: {
     method: 'POST',
     path: '/api/accounts',
@@ -146,11 +147,15 @@ export const routes = {
     body: accountInputSchema,
     response: accountSchema,
   },
+  /** Changes only the fields it is sent. */
   updateAccount: {
     method: 'PUT',
     path: '/api/accounts/:id',
     access: 'session',
-    body: accountSchema.pick({ name: true }),
+    body: accountSchema
+      .pick({ name: true, inTotal: true })
+      .partial()
+      .refine((change) => Object.keys(change).length > 0, 'Change at least one field'),
     response: accountSchema,
   },
   /** Deletes its balances too. Refused with 409 while a planned item uses the account. */

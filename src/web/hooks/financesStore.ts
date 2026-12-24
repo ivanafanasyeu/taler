@@ -1,5 +1,6 @@
 import type { RouteBody } from '../../shared/api.ts'
 import type {
+  Account,
   Category,
   Finances,
   Id,
@@ -13,7 +14,7 @@ import { assignSlots, type LineSlots } from '../helpers/lineSlots.ts'
 
 export interface FinancesView {
   finances: Finances
-  /** The names of the items whose last switch could not be saved. */
+  /** The names of the items and accounts whose last switch could not be saved. */
   failedSwitches: string[]
   lineSlots: LineSlots
 }
@@ -71,9 +72,15 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       ...item,
       enabled: wanted.get(item.id) ?? item.enabled,
     }))
+    const accounts = saved.accounts.map((account) => ({
+      ...account,
+      inTotal: wanted.get(account.id) ?? account.inTotal,
+    }))
     view = {
-      finances: { ...saved, plannedItems },
-      failedSwitches: plannedItems.filter(({ id }) => failed.has(id)).map(({ name }) => name),
+      finances: { ...saved, accounts, plannedItems },
+      failedSwitches: [...accounts, ...plannedItems]
+        .filter(({ id }) => failed.has(id))
+        .map(({ name }) => name),
       lineSlots: assignSlots(view.lineSlots, saved),
     }
     for (const listener of listeners) listener()
@@ -111,6 +118,9 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       // Only the answer was lost, and the switch was saved after all.
       for (const { id, enabled } of latest.plannedItems) {
         if (failed.get(id) === enabled) failed.delete(id)
+      }
+      for (const { id, inTotal } of latest.accounts) {
+        if (failed.get(id) === inTotal) failed.delete(id)
       }
       update(latest)
     } else {
@@ -160,29 +170,62 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     update({ plannedItems: saved.plannedItems.map((item) => (item.id === id ? answer : item)) })
   }
 
-  const saveSwitch = async (id: Id) => {
+  const sendItemSwitch = async (id: Id, enabled: boolean) => {
+    // Another device may have changed the item, and an update replaces all of it.
+    const latest = await load()
+    const latestItem = latest.plannedItems.find((other) => other.id === id)
+    if (!latestItem) throw new ApiFailure('not_found')
+    addWhatItUses(latestItem, latest)
+    await sendItem({ ...latestItem, enabled })
+  }
+
+  const sendAccount = async (id: Id, change: Partial<Pick<Account, 'name' | 'inTotal'>>) => {
+    const answer = await write(() => api.updateAccount(id, change))
+    update({ accounts: saved.accounts.map((account) => (account.id === id ? answer : account)) })
+  }
+
+  const saveSwitch = async (
+    id: Id,
+    readSaved: () => boolean | undefined,
+    send: (isOn: boolean) => Promise<void>,
+  ) => {
     let unsure = false
     for (;;) {
-      const item = findItem(id)
-      const enabled = wanted.get(id)
-      if (!item || enabled === undefined || (item.enabled === enabled && !unsure)) return
+      const savedState = readSaved()
+      const isOn = wanted.get(id)
+      if (savedState === undefined || isOn === undefined) return
+      if (savedState === isOn && !unsure) return
       try {
-        // Another device may have changed the item, and an update replaces all of it.
-        const latest = await load()
-        const latestItem = latest.plannedItems.find((other) => other.id === id)
-        if (!latestItem) throw new ApiFailure('not_found')
-        addWhatItUses(latestItem, latest)
-        await sendItem({ ...latestItem, enabled })
+        await send(isOn)
         unsure = false
       } catch {
-        if (wanted.get(id) === enabled) {
-          failed.set(id, enabled)
+        if (wanted.get(id) === isOn) {
+          failed.set(id, isOn)
           return
         }
         // The failed request may still have reached the server, so the new choice is always sent.
         unsure = true
       }
     }
+  }
+
+  const flip = (
+    id: Id,
+    isOn: boolean,
+    readSaved: () => boolean | undefined,
+    send: (isOn: boolean) => Promise<void>,
+  ) => {
+    wanted.set(id, isOn)
+    failed.delete(id)
+    update()
+    if (switching.has(id)) return
+    switching.add(id)
+    void inTurn(id, async () => {
+      await saveSwitch(id, readSaved, send)
+      wanted.delete(id)
+      switching.delete(id)
+      update()
+    })
   }
 
   return {
@@ -193,19 +236,20 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
       return () => void listeners.delete(listener)
     },
 
-    switchItem: (id: Id, enabled: boolean) => {
-      wanted.set(id, enabled)
-      failed.delete(id)
-      update()
-      if (switching.has(id)) return
-      switching.add(id)
-      void inTurn(id, async () => {
-        await saveSwitch(id)
-        wanted.delete(id)
-        switching.delete(id)
-        update()
-      })
-    },
+    switchItem: (id: Id, enabled: boolean) =>
+      flip(
+        id,
+        enabled,
+        () => findItem(id)?.enabled,
+        (isOn) => sendItemSwitch(id, isOn),
+      ),
+    switchAccount: (id: Id, inTotal: boolean) =>
+      flip(
+        id,
+        inTotal,
+        () => saved.accounts.find((account) => account.id === id)?.inTotal,
+        (isOn) => sendAccount(id, { inTotal: isOn }),
+      ),
     dismissFailedSwitches: () => {
       failed.clear()
       update()
@@ -214,6 +258,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
     createItem: async (input: PlannedItemInput) => {
       const item = await write(() => api.createPlannedItem(input))
       update({ plannedItems: withEntry(saved.plannedItems, item) })
+      return item.id
     },
     /** Changes everything except the switch, which only `switchItem` changes. */
     updateItem: (id: Id, input: PlannedItemInput) =>
@@ -252,10 +297,7 @@ export function createFinancesStore(api: FinancesApi, loaded: Finances) {
         ],
       })
     },
-    renameAccount: async (id: Id, name: string) => {
-      const account = await write(() => api.updateAccount(id, { name }))
-      update({ accounts: saved.accounts.map((other) => (other.id === id ? account : other)) })
-    },
+    renameAccount: (id: Id, name: string) => inTurn(id, () => sendAccount(id, { name })),
     deleteAccount: async (id: Id) => {
       await write(() => api.deleteAccount(id))
       update({

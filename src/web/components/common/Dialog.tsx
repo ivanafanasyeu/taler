@@ -8,9 +8,12 @@ interface DialogProps {
   opened: boolean
   onClose: () => void
   children: ReactNode
+  /** Does not fill the screen of a phone. */
+  compact?: boolean
 }
 
-export function Dialog({ title, opened, onClose, children }: DialogProps) {
+export function Dialog({ title, opened, onClose, children, compact = false }: DialogProps) {
+  const isPhone = useIsPhone()
   const [busy, setBusy] = useState(false)
   const focused = useRef<Element | null>(null)
   const state = useMemo(
@@ -37,7 +40,7 @@ export function Dialog({ title, opened, onClose, children }: DialogProps) {
       onClose={() => {
         if (!busy) onClose()
       }}
-      fullScreen={useIsPhone()}
+      fullScreen={isPhone && !compact}
       transitionProps={{ duration: 0 }}
       closeButtonProps={{ 'aria-label': 'Close', disabled: busy }}
     >

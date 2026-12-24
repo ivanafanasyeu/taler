@@ -91,14 +91,16 @@ const itemInput = (changes: Partial<PlannedItemInput>): PlannedItemInput => ({
 
 test('accounts and balances', async () => {
   const { id } = await addAccount()
-  await ok('updateAccount', { id }, { name: 'Renamed' })
+  await ok('updateAccount', { id }, { name: 'First' })
+  await ok('updateAccount', { id }, { inTotal: false })
+  expect(await ok('updateAccount', { id }, { name: 'Renamed' })).toMatchObject({ inTotal: false })
   await refused('conflict', 'deleteBalance', { id, date: '2026-12-01' })
   await ok('setBalance', { id, date: '2026-12-20' }, { amount: 1 })
   await ok('setBalance', { id, date: '2026-12-20' }, { amount: -5 })
   await ok('deleteBalance', { id, date: '2026-12-01' })
   expect(await finances()).toEqual({
     categories: expect.any(Array) as Category[],
-    accounts: [{ id, name: 'Renamed', currency: 'EUR' }],
+    accounts: [{ id, name: 'Renamed', currency: 'EUR', inTotal: false }],
     balances: [{ accountId: id, date: '2026-12-20', amount: -5 }],
     plannedItems: [],
     rates: firstRates,
@@ -204,6 +206,7 @@ test('wrong input is refused and changes nothing', async () => {
   const before = await finances()
   await refused('invalid', 'createAccount', {}, { ...accountInput, extra: 1 })
   await refused('invalid', 'updateAccount', { id }, { name: ' ' })
+  await refused('invalid', 'updateAccount', { id }, {})
   await refused('invalid', 'setBalance', { id, date: '2026-12-20' }, { amount: 1.5 })
   await refused('invalid', 'createPlannedItem', {}, itemInput({}))
   await refused('not_found', 'setBalance', { id, date: '2026-02-30' }, { amount: 1 })
@@ -280,7 +283,7 @@ test('data survives a restart, and an export holds it all and is not kept', asyn
   const files = () => readdirSync(dir).map((name) => [name, readFileSync(join(dir, name))])
   const stored = files()
   expect(await ok('exportData')).toEqual({
-    version: 2,
+    version: 3,
     exportedAt: '2026-12-28T12:00:00.000Z',
     ...before,
   })
