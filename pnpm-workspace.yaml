@@ -1,2 +1,6 @@
 saveExact: true
 engineStrict: true
+allowBuilds:
+  esbuild: false
+overrides:
+  '@esbuild-kit/core-utils>esbuild': 0.28.2

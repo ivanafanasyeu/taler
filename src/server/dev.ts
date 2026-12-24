@@ -1,8 +1,13 @@
 import { serve } from '@hono/node-server'
 import { createClient } from '@libsql/client'
 import { createApp } from './app.ts'
-import { localDatabaseSchema } from './env.ts'
+import { openDatabase } from './db/database.ts'
+import { migrateDatabase } from './db/migrate.ts'
+import { localEnvSchema } from './env.ts'
 
-const { DATABASE_URL: url } = localDatabaseSchema.parse(process.env)
+const env = localEnvSchema.parse(process.env)
+const db = openDatabase(createClient({ url: env.DATABASE_URL }))
+await migrateDatabase(db)
 
-serve({ fetch: createApp(createClient({ url })).fetch, hostname: '127.0.0.1', port: 8791 })
+const app = createApp({ db, origin: env.APP_ORIGIN, setupCodeHash: env.SETUP_CODE_HASH })
+serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 8791 })

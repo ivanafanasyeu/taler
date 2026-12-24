@@ -3,5 +3,5 @@
   "semi": false,
   "singleQuote": true,
   "printWidth": 100,
-  "ignorePatterns": ["**/*.md", "pnpm-lock.yaml"]
+  "ignorePatterns": ["**/*.md", "pnpm-lock.yaml", "src/server/db/migrations"]
 }

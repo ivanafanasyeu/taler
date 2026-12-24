@@ -1,9 +1,13 @@
 import { createClient } from '@libsql/client/web'
 import { createApp } from '../src/server/app.ts'
-import { hostedDatabaseSchema } from '../src/server/env.ts'
+import { openDatabase } from '../src/server/db/database.ts'
+import { hostedEnvSchema } from '../src/server/env.ts'
 
-const { DATABASE_URL: url, DATABASE_AUTH_TOKEN: authToken } = hostedDatabaseSchema.parse(
-  process.env,
-)
+const env = hostedEnvSchema.parse(process.env)
+const client = createClient({ url: env.DATABASE_URL, authToken: env.DATABASE_AUTH_TOKEN })
 
-export default createApp(createClient({ url, authToken }))
+export default createApp({
+  db: openDatabase(client),
+  origin: env.APP_ORIGIN,
+  setupCodeHash: env.SETUP_CODE_HASH,
+})
