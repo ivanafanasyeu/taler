@@ -5,7 +5,8 @@ import uPlot from 'uplot'
 import { createConverter } from '../../../forecast/money.ts'
 import { MAIN_CURRENCY } from '../../../shared/model.ts'
 import { amountScale } from '../../helpers/amountScale.ts'
-import type { Outlook } from '../../helpers/outlook.ts'
+import { showDate } from '../../helpers/dates.ts'
+import { showTotal, type Outlook } from '../../helpers/outlook.ts'
 import type { LineColors } from '../../hooks/useLineColors.ts'
 import { ChartTooltip, type ChartPoint } from './ChartTooltip.tsx'
 
@@ -199,7 +200,11 @@ export function ForecastChart({ outlook, colors, day, describeDay, onPoint }: Fo
         style={{ minHeight: HEIGHT }}
       />
       {point && point.day <= last && (
-        <ChartTooltip point={point} outlook={outlook} colors={colors} />
+        <ChartTooltip
+          point={point}
+          date={showDate(outlook.days[point.day] ?? '')}
+          total={showTotal(outlook.total, point.day)}
+        />
       )}
     </Box>
   )
