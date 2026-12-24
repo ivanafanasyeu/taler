@@ -31,7 +31,7 @@ test('set up, stay logged in, add a backup, log out and back in', async ({ page 
   expect(response?.headers()['content-security-policy']).toContain("default-src 'none'")
   await page.getByLabel('Setup code').fill('wrong')
   await page.getByRole('button', { name: 'Create a passkey' }).click()
-  await expect(page.getByText('The setup code is wrong.')).toBeVisible()
+  await expect(page.getByText('The setup code is wrong')).toBeVisible()
 
   await page.getByLabel('Setup code').fill(setupCode)
   await page.getByRole('button', { name: 'Create a passkey' }).click()
