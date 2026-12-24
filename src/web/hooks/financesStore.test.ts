@@ -31,6 +31,7 @@ async function setUp() {
     list.find((item) => item.id === id)?.enabled
   return {
     store,
+    memory,
     answers,
     answerNext,
     ids: loaded.plannedItems.map(({ id }) => id),
@@ -73,4 +74,17 @@ test('quick clicks end in the last chosen state, also when an answer is lost', a
     expect(answers).toHaveLength(0)
     expect(store.getView().failedSwitches).toEqual([])
   }
+})
+
+test('a switch keeps what another device changed in the meantime', async () => {
+  const { store, memory, answerNext, ids } = await setUp()
+  const [id = ''] = ids
+  const { plannedItems } = await memory.getFinances()
+  const { id: _, ...item } = plannedItems.find((other) => other.id === id)!
+  await memory.updatePlannedItem(id, { ...item, amount: 99_900 })
+
+  store.switchItem(id, false)
+  await answerNext(true)
+  const now = (await memory.getFinances()).plannedItems.find((other) => other.id === id)
+  expect(now).toMatchObject({ amount: 99_900, enabled: false })
 })

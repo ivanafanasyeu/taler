@@ -42,8 +42,7 @@ export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load.run, [])
 
-  const error =
-    load.error ?? add.error ?? exportData.error ?? logOut.error ?? logOutEverywhere.error
+  const error = load.error ?? add.error ?? logOut.error ?? logOutEverywhere.error
 
   return (
     <Stack>
@@ -79,6 +78,7 @@ export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       </Group>
 
       <Title order={2}>Your data</Title>
+      {exportData.error && <Alert color="red">{exportData.error}</Alert>}
       <Group>
         <Button variant="default" loading={exportData.busy} onClick={exportData.run}>
           Export to a file

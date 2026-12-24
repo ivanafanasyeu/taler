@@ -70,5 +70,7 @@ export async function call<Name extends RouteName>(
   const answer: unknown = await response.json().catch(() => {
     throw new ApiFailure('offline')
   })
-  return route.response.parse(answer) as RouteResponse<Name>
+  const result = route.response.safeParse(answer)
+  if (!result.success) throw new ApiFailure('internal')
+  return result.data as RouteResponse<Name>
 }

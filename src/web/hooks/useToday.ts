@@ -1,20 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { today } from '../helpers/dates.ts'
+import { useOnReturn } from './useOnReturn.ts'
 
 const MINUTE = 60_000
 
 export function useToday() {
   const [date, setDate] = useState(today)
+  const refresh = useCallback(() => setDate(today()), [])
+  useOnReturn(refresh)
   useEffect(() => {
-    const refresh = () => setDate(today())
     const timer = setInterval(refresh, MINUTE)
-    window.addEventListener('focus', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [])
+    return () => clearInterval(timer)
+  }, [refresh])
   return date
 }

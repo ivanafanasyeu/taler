@@ -14,10 +14,10 @@ const messages: Record<ApiFailure['code'], string> = {
 
 export type Messages = Partial<typeof messages>
 
-export const createMessages: Messages = {
-  offline:
-    'No answer from the server. This may still have been saved, so reload the page before you try again.',
-}
+const maybeSaved =
+  'No clear answer from the server. This may still have been saved, so reload the page before you try again.'
+
+export const createMessages: Messages = { offline: maybeSaved, internal: maybeSaved }
 
 function describe(error: unknown, own: Messages) {
   if (error instanceof ApiFailure) return own[error.code] ?? messages[error.code]

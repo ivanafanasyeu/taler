@@ -11,6 +11,7 @@ import { ForecastCard } from '../components/forecast/ForecastCard.tsx'
 import { buildOutlook } from '../helpers/outlook.ts'
 import { FailedSwitches } from '../components/planned-items/FailedSwitches.tsx'
 import { PlannedItemsCard } from '../components/planned-items/PlannedItemsCard.tsx'
+import { useOnReturn } from '../hooks/useOnReturn.ts'
 import { useToday } from '../hooks/useToday.ts'
 
 function Loaded({ store }: { store: FinancesStore }) {
@@ -20,6 +21,7 @@ function Loaded({ store }: { store: FinancesStore }) {
   )
   const [range, setRange] = useState<ChartRange>('12m')
   const today = useToday()
+  useOnReturn(store.refresh)
   const outlook = useMemo(() => buildOutlook(finances, range, today), [finances, range, today])
 
   return (
