@@ -89,7 +89,7 @@ test('add an account, a category and items, then switch one off', async ({ page 
   const chart = page.getByRole('slider')
   await chart.focus()
   await page.keyboard.press('Home')
-  await expect(page.getByTestId('chart-tooltip')).toContainText('Spare money')
+  await expect(page.getByTestId('chart-tooltip')).toContainText('12,591 EUR')
 
   const stored = await page.evaluate(`Promise.all([
     localStorage.length,
