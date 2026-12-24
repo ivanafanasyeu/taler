@@ -23,6 +23,8 @@ export const accountSchema = z.strictObject({
   id: idSchema,
   name: nameSchema,
   currency: currencySchema,
+  /** Whether the total counts it. */
+  inTotal: z.boolean(),
 })
 export type Account = z.infer<typeof accountSchema>
 
