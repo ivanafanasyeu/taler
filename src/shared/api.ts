@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   accountSchema,
   balanceSchema,
+  categorySchema,
   financesSchema,
   idSchema,
   isoDateSchema,
@@ -33,7 +34,7 @@ const accountInputSchema = accountSchema.pick({ name: true, currency: true }).ex
 })
 
 export const exportSchema = financesSchema.extend({
-  version: z.literal(1),
+  version: z.literal(2),
   exportedAt: z.iso.datetime(),
 })
 
@@ -175,6 +176,33 @@ export const routes = {
     body: null,
     response: null,
   },
+  createCategory: {
+    method: 'POST',
+    path: '/api/categories',
+    access: 'session',
+    body: categorySchema.omit({ id: true }),
+    response: categorySchema,
+  },
+  updateCategory: {
+    method: 'PUT',
+    path: '/api/categories/:id',
+    access: 'session',
+    body: categorySchema.pick({ name: true, icon: true, color: true }),
+    response: categorySchema,
+  },
+  /** Its planned items stay, without a category. */
+  deleteCategory: {
+    method: 'DELETE',
+    path: '/api/categories/:id',
+    access: 'session',
+    body: null,
+    response: null,
+  },
+
+  /**
+   * Refused with 400 unless the accounts exist, the category exists and has the item's kind, and
+   * `toAmount` is there exactly when the two accounts have different currencies.
+   */
   createPlannedItem: {
     method: 'POST',
     path: '/api/planned-items',
