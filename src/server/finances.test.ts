@@ -5,7 +5,7 @@ import { inspect } from 'node:util'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { z } from 'zod'
 import { errorSchema, errorStatus, routes, type ErrorCode, type RouteName } from '../shared/api.ts'
-import type { Account, Finances, PlannedItem, PlannedItemInput } from '../shared/model.ts'
+import type { Account, Category, Finances, PlannedItem, PlannedItemInput } from '../shared/model.ts'
 import { Browser, createTestApp, SoftPasskey } from './testing.ts'
 
 const UNKNOWN = '00000000-0000-4000-8000-000000000000'
@@ -68,15 +68,20 @@ const accountInput = {
   currency: 'EUR',
   balance: { date: '2026-12-01', amount: 100_000 },
 }
+const categoryInput = { kind: 'expense', name: 'Invented hobby', icon: 'music', color: 'teal' }
+const addCategory = (changes: object = {}) =>
+  ok<Category>('createCategory', {}, { ...categoryInput, ...changes })
 const addAccount = (changes: object = {}) =>
   ok<Account>('createAccount', {}, { ...accountInput, ...changes })
 
 const itemInput = (changes: Partial<PlannedItemInput>): PlannedItemInput => ({
+  kind: 'expense',
   name: 'Invented trip',
   amount: 30_000,
-  currency: 'EUR',
   fromAccountId: null,
   toAccountId: null,
+  toAmount: null,
+  categoryId: null,
   date: '2027-06-01',
   repeat: null,
   endDate: null,
@@ -92,6 +97,7 @@ test('accounts and balances', async () => {
   await ok('setBalance', { id, date: '2026-12-20' }, { amount: -5 })
   await ok('deleteBalance', { id, date: '2026-12-01' })
   expect(await finances()).toEqual({
+    categories: expect.any(Array) as Category[],
     accounts: [{ id, name: 'Renamed', currency: 'EUR' }],
     balances: [{ accountId: id, date: '2026-12-20', amount: -5 }],
     plannedItems: [],
@@ -109,6 +115,8 @@ test('planned items', async () => {
   const from = await addAccount()
   const to = await addAccount({ currency: 'USD' })
   const transfer = itemInput({
+    kind: 'transfer',
+    toAmount: 32_000,
     fromAccountId: from.id,
     toAccountId: to.id,
     repeat: { unit: 'month', every: 2 },
@@ -119,8 +127,76 @@ test('planned items', async () => {
 
   const change = itemInput({ name: 'Changed', fromAccountId: from.id, enabled: false })
   await ok('updatePlannedItem', { id }, change)
-  await refused('invalid', 'updatePlannedItem', { id }, itemInput({ toAccountId: UNKNOWN }))
+  await refused(
+    'invalid',
+    'updatePlannedItem',
+    { id },
+    itemInput({ kind: 'income', toAccountId: UNKNOWN }),
+  )
   expect((await finances()).plannedItems).toEqual([{ id, ...change }])
+})
+
+test('categories, which leave their items when deleted', async () => {
+  expect((await finances()).categories.map(({ kind, name }) => `${kind} ${name}`)).toEqual([
+    'expense Food',
+    'expense Fun',
+    'expense Health',
+    'expense Home',
+    'expense Other',
+    'expense Transport',
+    'expense Travel',
+    'income Gifts',
+    'income Other',
+    'income Salary',
+  ])
+  const { id } = await addCategory()
+  const changes = { name: 'Renamed', icon: 'book', color: 'red' }
+  await ok('updateCategory', { id }, changes)
+  await refused('not_found', 'updateCategory', { id: UNKNOWN }, changes)
+  expect((await finances()).categories).toContainEqual({ id, kind: 'expense', ...changes })
+
+  const account = await addAccount()
+  const input = itemInput({ fromAccountId: account.id, categoryId: id })
+  const item = await ok<PlannedItem>('createPlannedItem', {}, input)
+  await ok('deleteCategory', { id })
+  await refused('not_found', 'deleteCategory', { id })
+  const { categories, plannedItems } = await finances()
+  expect(categories).toHaveLength(10)
+  expect(plannedItems).toEqual([{ ...item, categoryId: null }])
+})
+
+test('an item must fit its accounts and category', async () => {
+  const eur = (await addAccount()).id
+  const eur2 = (await addAccount()).id
+  const usd = (await addAccount({ currency: 'USD' })).id
+  const salary = (await addCategory({ kind: 'income' })).id
+  const expense = itemInput({ fromAccountId: eur })
+  const transfer = itemInput({ kind: 'transfer', fromAccountId: eur, toAccountId: usd })
+  const { id } = await ok<PlannedItem>('createPlannedItem', {}, expense)
+
+  for (const [field, wrong] of [
+    ['fromAccountId', { ...expense, fromAccountId: UNKNOWN }],
+    ['toAccountId', { ...transfer, toAccountId: UNKNOWN, toAmount: 1 }],
+    ['categoryId', { ...expense, categoryId: UNKNOWN }],
+    ['categoryId', { ...expense, categoryId: salary }],
+    ['toAmount', transfer],
+    ['toAmount', { ...transfer, toAccountId: eur2, toAmount: 1 }],
+  ] as const) {
+    for (const response of [
+      await send('createPlannedItem', {}, wrong),
+      await send('updatePlannedItem', { id }, wrong),
+    ]) {
+      expect(response.status).toBe(400)
+      expect(await response.json()).toEqual({
+        error: 'invalid',
+        fields: { [field]: expect.any(String) as string },
+      })
+    }
+  }
+  expect((await finances()).plannedItems).toEqual([{ id, ...expense }])
+
+  await ok('updatePlannedItem', { id }, { ...transfer, toAccountId: eur2 })
+  await ok('updatePlannedItem', { id }, { ...transfer, toAccountId: null })
 })
 
 test('wrong input is refused and changes nothing', async () => {
@@ -145,18 +221,32 @@ test('no server code builds SQL from strings', () => {
   }
 })
 
-test('an account deleted while an item is added leaves no broken item', async () => {
+test('an account or category deleted while an item is saved leaves no broken item', async () => {
+  const kept = await addAccount()
   for (let round = 0; round < 10; round++) {
-    const { id } = await addAccount()
+    const account = await addAccount()
+    const category = await addCategory()
+    const saved = await ok<PlannedItem>(
+      'createPlannedItem',
+      {},
+      itemInput({ fromAccountId: kept.id }),
+    )
+    const withCategory = itemInput({ fromAccountId: kept.id, categoryId: category.id })
     const requests = [
-      () => send('createPlannedItem', {}, itemInput({ toAccountId: id })),
-      () => send('deleteAccount', { id }),
+      () => send('createPlannedItem', {}, itemInput({ fromAccountId: account.id })),
+      () => send('createPlannedItem', {}, withCategory),
+      () => send('updatePlannedItem', { id: saved.id }, withCategory),
+      () => send('deleteAccount', { id: account.id }),
+      () => send('deleteCategory', { id: category.id }),
     ]
     await Promise.all((round % 2 ? requests : requests.toReversed()).map((go) => go()))
   }
-  const { accounts, plannedItems } = await finances()
-  const known = accounts.map((account) => account.id)
-  expect(plannedItems.filter((item) => !known.includes(item.toAccountId ?? ''))).toEqual([])
+  const { accounts, categories, plannedItems } = await finances()
+  const known = new Set<string | null>([null, ...[...accounts, ...categories].map(({ id }) => id)])
+  expect(categories).toHaveLength(10)
+  expect(
+    plannedItems.filter((item) => !known.has(item.fromAccountId) || !known.has(item.categoryId)),
+  ).toEqual([])
 })
 
 test('rates are refreshed after 7 days, and stay when that fails', async () => {
@@ -184,13 +274,13 @@ test('rates are refreshed after 7 days, and stay when that fails', async () => {
 
 test('data survives a restart, and an export holds it all and is not kept', async () => {
   const { id } = await addAccount()
-  await ok('createPlannedItem', {}, itemInput({ toAccountId: id }))
+  await ok('createPlannedItem', {}, itemInput({ kind: 'income', toAccountId: id }))
   const before = await finances()
 
   const files = () => readdirSync(dir).map((name) => [name, readFileSync(join(dir, name))])
   const stored = files()
   expect(await ok('exportData')).toEqual({
-    version: 1,
+    version: 2,
     exportedAt: '2026-12-28T12:00:00.000Z',
     ...before,
   })
@@ -211,7 +301,7 @@ test('the log never holds names, amounts or bodies', async () => {
   const name = 'Hidden name'
   const amount = 87_654_321
   const { id } = await addAccount({ name, balance: { date: '2026-12-01', amount } })
-  await ok('createPlannedItem', {}, itemInput({ name, amount, toAccountId: id }))
+  await ok('createPlannedItem', {}, itemInput({ kind: 'income', name, amount, toAccountId: id }))
   await refused('invalid', 'createAccount', {}, { [name]: amount })
   await server.db.$client.execute('drop table accounts')
   await refused('internal', 'createAccount', {}, { ...accountInput, name })

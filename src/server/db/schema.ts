@@ -1,5 +1,5 @@
 import { blob, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import type { Currency, Rate, Repeat } from '../../shared/model.ts'
+import type { Category, Currency, PlannedItem, Rate, Repeat } from '../../shared/model.ts'
 
 export const passkeys = sqliteTable('passkeys', {
   id: text().primaryKey(),
@@ -47,13 +47,23 @@ export const balances = sqliteTable(
   (table) => [primaryKey({ columns: [table.accountId, table.date] })],
 )
 
+export const categories = sqliteTable('categories', {
+  id: text().primaryKey(),
+  kind: text().$type<Category['kind']>().notNull(),
+  name: text().notNull(),
+  icon: text().$type<Category['icon']>().notNull(),
+  color: text().$type<Category['color']>().notNull(),
+})
+
 export const plannedItems = sqliteTable('planned_items', {
   id: text().primaryKey(),
+  kind: text().$type<PlannedItem['kind']>().notNull(),
   name: text().notNull(),
   amount: integer().notNull(),
-  currency: text().$type<Currency>().notNull(),
   fromAccountId: text(),
   toAccountId: text(),
+  toAmount: integer(),
+  categoryId: text(),
   date: text().notNull(),
   repeatUnit: text().$type<Repeat['unit']>(),
   repeatEvery: integer(),
