@@ -1,0 +1,42 @@
+name: Leak check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  leak-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The branch's own commits, not GitHub's temporary merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install betterleaks
+        env:
+          VERSION: 2.0.3
+          SHA256: 08300905d9c526a19712779ba05084a734ed9fdcc633da72a8ec4a708a6ba2ac
+        run: |
+          file="$RUNNER_TEMP/betterleaks.tar.gz"
+          curl -fsSL --retry 3 -o "$file" "https://github.com/betterleaks/betterleaks/releases/download/v$VERSION/betterleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $file" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/bin"
+          tar -xzf "$file" -C "$RUNNER_TEMP/bin" betterleaks
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Test the hooks
+        run: npm run test:hooks
+
+      - name: Test the workflow rules
+        run: npm run test:workflows
+
+      - name: Check the whole history
+        run: npm run leak-check
