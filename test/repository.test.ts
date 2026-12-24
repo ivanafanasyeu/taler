@@ -1,36 +1,54 @@
 // Checks the rules in SECURITY.md that the repository's own setup enforces.
-import { readFileSync } from 'node:fs'
-import { ESLint } from 'eslint'
-import { describe, expect, test } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeAll, describe, expect, test } from 'vitest'
 
-const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const root = join(import.meta.dirname, '..')
+const read = (path: string) => readFileSync(join(root, path), 'utf8')
 
 describe('raw HTML and eval are lint errors', () => {
-  const eslint = new ESLint()
-  const lint = async (code: string) => {
-    const [result] = await eslint.lintText(code, { filePath: 'src/web/App.tsx' })
-    return result?.messages.filter((m) => m.severity === 2).map((m) => m.ruleId)
-  }
+  const cases = [
+    ['taler(no-raw-html)', `export const a = <p dangerouslySetInnerHTML={{ __html: 'x' }} />`],
+    ['taler(no-raw-html)', `export const a = { dangerouslySetInnerHTML: { __html: 'x' } }`],
+    ['taler(no-raw-html)', `document.body.innerHTML = 'x'`],
+    ['taler(no-raw-html)', `document.body['innerHTML'] = 'x'`],
+    ['taler(no-raw-html)', `document.body.insertAdjacentHTML('beforeend', 'x')`],
+    ['eslint(no-eval)', `eval('1')`],
+    [undefined, `export const a = <p>x</p>`],
+  ] as const
+  const bans = new Set<string>(cases.flatMap(([rule]) => rule ?? []))
+  let found: { code: string; filename: string }[]
 
-  test.each([
-    ['no-restricted-syntax', `export const a = <p dangerouslySetInnerHTML={{ __html: 'x' }} />`],
-    ['no-restricted-syntax', `export const a = { dangerouslySetInnerHTML: { __html: 'x' } }`],
-    ['no-restricted-syntax', `document.body.innerHTML = 'x'`],
-    ['no-restricted-syntax', `document.body['innerHTML'] = 'x'`],
-    ['no-restricted-syntax', `document.body.insertAdjacentHTML('beforeend', 'x')`],
-    ['no-eval', `eval('1')`],
-  ])('%s stops %s', async (rule, code) => {
-    expect(await lint(code)).toContain(rule)
+  beforeAll(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'taler-lint-'))
+    try {
+      cases.forEach(([, code], i) => writeFileSync(join(dir, `case${i}.tsx`), code))
+      const result = spawnSync(
+        join(root, 'node_modules/.bin/oxlint'),
+        ['-c', join(root, '.oxlintrc.json'), '--format', 'json', dir],
+        { cwd: root, encoding: 'utf8' },
+      )
+      found = (JSON.parse(result.stdout) as { diagnostics: typeof found }).diagnostics
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
   })
 
-  test('ordinary JSX passes', async () => {
-    expect(await lint(`export const a = <p>x</p>`)).toEqual([])
+  test.each(cases.map(([rule, code], i) => ({ rule, code, i })))('$rule: $code', ({ rule, i }) => {
+    const rules = found.filter((d) => d.filename.endsWith(`case${i}.tsx`)).map((d) => d.code)
+    if (rule) expect(rules).toContain(rule)
+    else expect(rules.filter((r) => bans.has(r))).toEqual([])
   })
 })
 
 describe('dependencies', () => {
   test('versions are exact', () => {
-    const manifest = JSON.parse(read('package.json')) as Record<string, Record<string, string> | undefined>
+    const manifest = JSON.parse(read('package.json')) as Record<
+      string,
+      Record<string, string> | undefined
+    >
     const versions = Object.entries({ ...manifest.dependencies, ...manifest.devDependencies })
     expect(versions.length).toBeGreaterThan(0)
     expect(versions.filter(([, version]) => !/^\d+\.\d+\.\d+$/.test(version))).toEqual([])
