@@ -2,7 +2,7 @@
 
 taler holds one person's finances, and its code is public. This file states the rules every change must follow. It is based on the [OWASP Top 10:2025](https://owasp.org/Top10/2025/0x00_2025-Introduction/).
 
-A rule is **Planned** until both the code and a test for it exist, then it becomes **In place**. Update the status in the same pull request.
+A rule is **Planned** until both the code and a test for it exist, then it becomes **In place**. Update the status in the same pull request. **By hand** means that no test can check it, so the owner and the reviewers do.
 
 ## What we protect
 
@@ -10,7 +10,7 @@ A rule is **Planned** until both the code and a test for it exist, then it becom
 - The login: passkeys, sessions and the one-time setup code.
 - The database token and the owner's domain, which never appear in this repository.
 
-There is one user. Anyone else who reaches the server must see nothing except the login page and the public demo.
+There is one user. Anyone else who reaches the server must see nothing except the login page. The demo exists only on a local machine.
 
 ## Leaks through the repository
 
@@ -19,14 +19,14 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | A commit is stopped if it contains a secret, a blocked file (`.env`, databases, keys, data exports), a private word, or a personal email address as its author | In place |
 | A push repeats those checks on every outgoing commit | In place |
 | GitHub repeats the checks on the whole history, because local hooks can be skipped. It can't check private words, which exist only on the owner's machine | In place |
-| Tests, screenshots and the demo use invented data only | Planned |
+| Tests, screenshots and the demo use invented data only | By hand |
 
 ## Database
 
 | Rule | OWASP | Status |
 | --- | --- | --- |
-| Only the server can reach the database. Its token is a server environment variable, never one that is built into the web app | A01, A02 | Planned |
-| Production, previews and tests use separate databases and tokens | A02 | Planned |
+| Only the server can reach the database. Its token is a server environment variable, never one that is built into the web app | A01, A02 | In place |
+| Production, previews and tests use separate databases and tokens. Tests use one in memory or in a temporary folder | A02 | By hand |
 | Every query is parameterised. No SQL is built from strings | A05 | In place |
 | Input is checked against a schema on the server before it reaches a query | A05 | In place |
 | Session tokens and the setup code are stored only as hashes | A04 | In place |

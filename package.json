@@ -9,6 +9,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "dev": "pnpm run \"/^dev:/\"",
     "dev:web": "vite",
+    "demo": "vite --open /demo",
     "dev:server": "node --watch --env-file-if-exists=.env src/server/dev.ts",
     "build": "vite build",
     "db:generate": "drizzle-kit generate",
@@ -19,7 +20,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "test:e2e": "vite build && playwright test",
+    "test:e2e": "vite build --mode e2e && playwright test",
     "leak-check": "scripts/leak-check.sh all",
     "test:hooks": "scripts/leak-check.test.sh",
     "test:workflows": "scripts/workflows.test.sh"
