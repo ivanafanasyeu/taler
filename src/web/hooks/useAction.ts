@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ApiFailure } from './api.ts'
+import { ApiFailure } from '../api/client.ts'
 
 const messages: Record<ApiFailure['code'], string> = {
   invalid: 'Something in the form is not right.',
@@ -12,7 +12,7 @@ const messages: Record<ApiFailure['code'], string> = {
   offline: 'The server could not be reached. Check your connection.',
 }
 
-type Messages = Partial<typeof messages>
+export type Messages = Partial<typeof messages>
 
 function describe(error: unknown, own: Messages) {
   if (error instanceof ApiFailure) return own[error.code] ?? messages[error.code]
@@ -25,20 +25,23 @@ function describe(error: unknown, own: Messages) {
   return 'Something went wrong. Try again.'
 }
 
-export function useAction(action: () => Promise<void>, own: Messages = {}) {
+export function useAction<Args extends unknown[]>(
+  action: (...args: Args) => Promise<void>,
+  own: Messages = {},
+) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async () => {
+  const run = async (...args: Args) => {
     setBusy(true)
     setError(null)
     try {
-      await action()
+      await action(...args)
     } catch (failure) {
       setError(describe(failure, own))
     } finally {
       setBusy(false)
     }
   }
-  return { busy, error, run: () => void run() }
+  return { busy, error, run: (...args: Args) => void run(...args) }
 }

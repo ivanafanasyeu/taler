@@ -4,8 +4,8 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
-import type { RouteBody } from '../shared/api.ts'
-import { call } from './api.ts'
+import type { RouteBody } from '../../shared/api.ts'
+import { call } from './client.ts'
 
 type Passkey = RouteBody<'login'>['passkey']
 

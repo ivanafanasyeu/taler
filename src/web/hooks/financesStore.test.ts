@@ -1,0 +1,76 @@
+import { expect, test } from 'vitest'
+import { ApiFailure } from '../api/client.ts'
+import { demoFinances } from '../api/demoFinances.ts'
+import { createFinancesStore } from './financesStore.ts'
+import { createMemoryApi } from '../api/memoryApi.ts'
+
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
+
+async function setUp() {
+  const memory = createMemoryApi(demoFinances('2026-01-31'))
+  const loaded = await memory.getFinances()
+  const answers: ((works: boolean) => void)[] = []
+  const store = createFinancesStore(
+    {
+      ...memory,
+      updatePlannedItem: async (id, body) => {
+        const works = await new Promise<boolean>((resolve) => answers.push(resolve))
+        const item = await memory.updatePlannedItem(id, body)
+        if (!works) throw new ApiFailure('offline')
+        return item
+      },
+    },
+    loaded,
+  )
+  const answerNext = async (works: boolean) => {
+    await settle()
+    answers.shift()?.(works)
+    await settle()
+  }
+  const isOn = (list: typeof loaded.plannedItems, id: string) =>
+    list.find((item) => item.id === id)?.enabled
+  return {
+    store,
+    answers,
+    answerNext,
+    ids: loaded.plannedItems.map(({ id }) => id),
+    shown: (id: string) => isOn(store.getView().finances.plannedItems, id),
+    saved: async (id: string) => isOn((await memory.getFinances()).plannedItems, id),
+  }
+}
+
+test('a switch acts at once, and goes back with a message when saving fails', async () => {
+  const { store, answerNext, ids, shown } = await setUp()
+  const [first = '', second = ''] = ids
+  store.switchItem(first, false)
+  store.switchItem(second, false)
+  expect([shown(first), shown(second)]).toEqual([false, false])
+
+  await answerNext(false)
+  await answerNext(false)
+  expect([shown(first), shown(second)]).toEqual([true, true])
+  expect(store.getView().failedSwitches).toHaveLength(2)
+
+  store.switchItem(first, false)
+  expect(store.getView().failedSwitches).toHaveLength(1)
+})
+
+test('quick clicks end in the last chosen state, also when an answer is lost', async () => {
+  for (const firstWorks of [true, false]) {
+    const { store, answers, answerNext, ids, shown, saved } = await setUp()
+    const [id = ''] = ids
+    for (const enabled of [false, true, false]) store.switchItem(id, enabled)
+    await settle()
+    store.switchItem(id, true)
+    store.switchItem(id, false)
+    store.switchItem(id, true)
+    expect(answers).toHaveLength(1)
+
+    await answerNext(firstWorks)
+    await answerNext(true)
+    expect(shown(id)).toBe(true)
+    expect(await saved(id)).toBe(true)
+    expect(answers).toHaveLength(0)
+    expect(store.getView().failedSwitches).toEqual([])
+  }
+})

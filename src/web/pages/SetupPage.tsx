@@ -1,38 +1,10 @@
-import { Alert, Button, Container, PasswordInput, Stack, Text, Title } from '@mantine/core'
-import { useState, type ReactNode } from 'react'
-import { logIn, setUp } from './passkeys.ts'
-import { useAction } from './useAction.ts'
+import { Alert, Button, PasswordInput, Stack, Text } from '@mantine/core'
+import { useState } from 'react'
+import { setUp } from '../api/passkeys.ts'
+import { LoginFrame } from '../components/common/LoginFrame.tsx'
+import { useAction } from '../hooks/useAction.ts'
 
-function Screen({ children }: { children: ReactNode }) {
-  return (
-    <Container size="xs" py="xl">
-      <Stack>
-        <Title order={1}>taler</Title>
-        {children}
-      </Stack>
-    </Container>
-  )
-}
-
-export function LoginScreen({ onDone }: { onDone: () => void }) {
-  const login = useAction(
-    async () => {
-      await logIn()
-      onDone()
-    },
-    { unauthorized: 'This passkey was not accepted.' },
-  )
-  return (
-    <Screen>
-      {login.error && <Alert color="red">{login.error}</Alert>}
-      <Button size="md" loading={login.busy} onClick={login.run}>
-        Log in with a passkey
-      </Button>
-    </Screen>
-  )
-}
-
-export function SetupScreen({ onDone }: { onDone: () => void }) {
+export function SetupPage({ onDone }: { onDone: () => void }) {
   const [code, setCode] = useState('')
   const setup = useAction(
     async () => {
@@ -45,7 +17,7 @@ export function SetupScreen({ onDone }: { onDone: () => void }) {
     },
   )
   return (
-    <Screen>
+    <LoginFrame>
       <Text>
         Enter your setup code to create a passkey on this device. Any older passkeys stop working.
       </Text>
@@ -69,6 +41,6 @@ export function SetupScreen({ onDone }: { onDone: () => void }) {
           </Button>
         </Stack>
       </form>
-    </Screen>
+    </LoginFrame>
   )
 }

@@ -50,7 +50,7 @@ There is one user. Anyone else who reaches the server must see nothing except th
 | --- | --- | --- |
 | A content security policy allows scripts and connections only from the app itself, and no page may embed the app. Inline styles are allowed, because Mantine needs them | A02, A05 | In place |
 | Data is never inserted as raw HTML. `dangerouslySetInnerHTML`, `eval` and `innerHTML` are lint errors | A05 | In place |
-| No token, balance or transaction is kept in `localStorage`, `sessionStorage` or a service worker cache | A04 | Planned |
+| No token, balance or transaction is kept in `localStorage`, `sessionStorage` or a service worker cache | A04 | In place |
 | Every request that changes data must come from the app's own address, checked on the server through the `Origin` header | A01 | In place |
 | Responses with personal data are sent with `Cache-Control: no-store` | A04 | In place |
 | Responses set HSTS, `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` | A02 | In place |

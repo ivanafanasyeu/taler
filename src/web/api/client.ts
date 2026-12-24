@@ -6,7 +6,7 @@ import {
   type RouteBody,
   type RouteName,
   type RouteResponse,
-} from '../shared/api.ts'
+} from '../../shared/api.ts'
 
 export class ApiFailure extends Error {
   readonly code: ErrorCode | 'offline'
@@ -52,6 +52,7 @@ export async function call<Name extends RouteName>(
   )
   const response = await fetch(path, {
     method: route.method,
+    signal: AbortSignal.timeout(15_000),
     ...(body !== undefined && {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

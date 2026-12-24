@@ -1,16 +1,16 @@
 import { Alert, Button, Card, Group, Loader, Modal, Stack, Text, Title } from '@mantine/core'
 import { useEffect, useState } from 'react'
-import type { RouteResponse } from '../shared/api.ts'
-import { call } from './api.ts'
-import { addPasskey } from './passkeys.ts'
-import { useAction } from './useAction.ts'
+import type { RouteResponse } from '../../shared/api.ts'
+import { call } from '../api/client.ts'
+import { addPasskey } from '../api/passkeys.ts'
+import { useAction } from '../hooks/useAction.ts'
 
 type Passkey = RouteResponse<'listPasskeys'>[number]
 
 const showDate = (date: string) =>
   new Date(date).toLocaleDateString('en-GB', { dateStyle: 'medium' })
 
-export function Settings({ onLoggedOut }: { onLoggedOut: () => void }) {
+export function SettingsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null)
   const [toDelete, setToDelete] = useState<Passkey | null>(null)
 

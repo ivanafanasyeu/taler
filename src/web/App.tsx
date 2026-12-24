@@ -1,50 +1,16 @@
-import {
-  Alert,
-  Button,
-  Center,
-  Container,
-  Group,
-  Loader,
-  MantineProvider,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { Alert, Button, Container, MantineProvider, Stack } from '@mantine/core'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { RouteResponse } from '../shared/api.ts'
-import { call, onSessionEnded } from './api.ts'
-import { LoginScreen, SetupScreen } from './LoginScreens.tsx'
-import { Settings } from './Settings.tsx'
-import { useAction } from './useAction.ts'
+import { call, onSessionEnded } from './api/client.ts'
+import { LoadingScreen } from './components/common/LoadingScreen.tsx'
+import { useAction } from './hooks/useAction.ts'
+import { HomePage } from './pages/HomePage.tsx'
+import { LoginPage } from './pages/LoginPage.tsx'
+import { SetupPage } from './pages/SetupPage.tsx'
+
+const DemoPage = lazy(async () => ({ default: (await import('./pages/DemoPage.tsx')).DemoPage }))
 
 type SessionState = RouteResponse<'getSession'>['state']
-
-function Home({ onLoggedOut }: { onLoggedOut: () => void }) {
-  const [page, setPage] = useState<'home' | 'settings'>('home')
-  return (
-    <Container size="sm" py="xl">
-      <Stack>
-        <Group justify="space-between">
-          <Title order={1}>taler</Title>
-          {page === 'home' ? (
-            <Button variant="subtle" onClick={() => setPage('settings')}>
-              Settings
-            </Button>
-          ) : (
-            <Button variant="subtle" onClick={() => setPage('home')}>
-              Back
-            </Button>
-          )}
-        </Group>
-        {page === 'home' ? (
-          <Text c="dimmed">Nothing here yet.</Text>
-        ) : (
-          <Settings onLoggedOut={onLoggedOut} />
-        )}
-      </Stack>
-    </Container>
-  )
-}
 
 function Start() {
   const [state, setState] = useState<SessionState | null>(null)
@@ -56,15 +22,11 @@ function Start() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (state === 'in') return <Home onLoggedOut={() => setState('out')} />
-  if (state === 'out') return <LoginScreen onDone={() => setState('in')} />
-  if (state === 'setup') return <SetupScreen onDone={() => setState('in')} />
+  if (state === 'in') return <HomePage onLoggedOut={() => setState('out')} />
+  if (state === 'out') return <LoginPage onDone={() => setState('in')} />
+  if (state === 'setup') return <SetupPage onDone={() => setState('in')} />
   if (!load.error) {
-    return (
-      <Center h="100dvh">
-        <Loader />
-      </Center>
-    )
+    return <LoadingScreen />
   }
   return (
     <Container size="xs" py="xl">
@@ -79,7 +41,9 @@ function Start() {
 export function App() {
   return (
     <MantineProvider defaultColorScheme="auto">
-      <Start />
+      <Suspense fallback={<LoadingScreen />}>
+        {/^\/demo\/?$/.test(location.pathname) ? <DemoPage /> : <Start />}
+      </Suspense>
     </MantineProvider>
   )
 }

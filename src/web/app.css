@@ -1,0 +1,28 @@
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-dimmed: var(--mantine-color-gray-7);
+  --mantine-color-error: var(--mantine-color-red-9);
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-dimmed: var(--mantine-color-dark-1);
+  --mantine-color-error: var(--mantine-color-red-5);
+}
+
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+@media (max-width: 24em) {
+  .chart-range .mantine-SegmentedControl-label {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
+
+/* Safari on iPhone zooms into fields with smaller text. */
+@media (max-width: 48em) {
+  .mantine-Input-input {
+    font-size: 16px;
+  }
+}
