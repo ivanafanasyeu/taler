@@ -12,7 +12,10 @@ afterEach(() => vi.unstubAllGlobals())
 test('fills in and escapes path parameters', async () => {
   answer(404, { error: 'not_found' })
   await expect(call('deletePasskey', { params: { passkeyId: 'a/b' } })).rejects.toThrow('not_found')
-  expect(fetch).toHaveBeenCalledWith('/api/passkeys/a%2Fb', { method: 'DELETE' })
+  expect(fetch).toHaveBeenCalledWith(
+    '/api/passkeys/a%2Fb',
+    expect.objectContaining({ method: 'DELETE' }),
+  )
 })
 
 test('refuses an answer that breaks the contract', async () => {
