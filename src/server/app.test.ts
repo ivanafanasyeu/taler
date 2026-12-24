@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process'
+import { inspect } from 'node:util'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { routes } from '../shared/api.ts'
 import { hostedDatabaseSchema, hostedEnvSchema } from './env.ts'
@@ -27,7 +29,9 @@ test('a crash reveals nothing in the answer or the log', async () => {
   expect(response.status).toBe(500)
   expect(await response.text()).toBe('{"error":"internal"}')
   expect(response.headers.get('cache-control')).toBe('no-store')
-  expect(JSON.stringify(log.mock.calls)).not.toContain('secret')
+  const logged = log.mock.calls.flat().map((part) => inspect(part))
+  expect(logged).not.toHaveLength(0)
+  expect(logged.join()).not.toContain('secret')
 })
 
 test('a request is refused when the session check crashes', async () => {
@@ -89,7 +93,8 @@ test('a wrong or huge body is refused', async () => {
     error: 'invalid',
     fields: { setupCode: expect.any(String) as string },
   })
-  const huge = await browser.send('POST', '/api/setup/options', { setupCode: 'x'.repeat(70_000) })
+  const passkey = { id: 'a', type: 'public-key', more: 'x'.repeat(70_000) }
+  const huge = await browser.send('POST', '/api/login', { passkey })
   expect(huge.status).toBe(400)
 })
 
@@ -117,4 +122,23 @@ test('the app needs its exact address, except in previews', () => {
   expect(read({ APP_ORIGIN: 'http://taler.example' })).toBeUndefined()
   expect(read({ VERCEL_ENV: 'production', VERCEL_BRANCH_URL: 'a.example' })).toBeUndefined()
   expect(read({ VERCEL_ENV: 'preview', VERCEL_BRANCH_URL: 'a.example' })).toBe('https://a.example')
+})
+
+test('nothing starts on Vercel with an unencrypted database address', async () => {
+  const env = {
+    VERCEL: '1',
+    DATABASE_URL: 'http://127.0.0.1:1',
+    DATABASE_AUTH_TOKEN: 'token',
+    APP_ORIGIN: 'https://taler.example',
+  }
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+  await expect(import('../../api/index.ts')).rejects.toThrow('Use a libsql:// or https:// address')
+  vi.unstubAllEnvs()
+
+  const migration = spawnSync('node', ['src/server/db/migrate-cli.ts'], {
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+  })
+  expect(migration.status).not.toBe(0)
+  expect(migration.stderr).toContain('Use a libsql:// or https:// address')
 })

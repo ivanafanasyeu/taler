@@ -6,7 +6,8 @@ import {
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
 } from '@simplewebauthn/server'
-import { and, eq, gt, lt, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, gt, lt, sql, type SQL } from 'drizzle-orm'
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { Hono } from 'hono'
 import { routes, type RouteBody, type RouteResponse } from '../shared/api.ts'
 import { sameHash, sha256 } from './crypto.ts'
@@ -18,6 +19,7 @@ import {
   endSession,
   forgetSession,
   hasSession,
+  isCurrentSession,
   newSession,
 } from './session.ts'
 
@@ -25,6 +27,14 @@ const CHALLENGE_LIFETIME = 5 * 60 * 1000
 
 type Purpose = (typeof loginChallenges.$inferSelect)['purpose']
 type PasskeyRow = typeof passkeys.$inferSelect
+
+function asColumns<Table extends SQLiteTable>(table: Table, row: Table['$inferSelect']) {
+  const values = Object.entries(getTableColumns(table)).map(([name, column]) => [
+    name,
+    sql`${sql.param(row[name], column)}`.as(column.name),
+  ])
+  return Object.fromEntries(values) as { [Name in keyof Table['$inferSelect']]: SQL.Aliased }
+}
 
 export function loginRoutes({ db, origin, setupCodeHash }: AppConfig) {
   const app = new Hono()
@@ -171,13 +181,26 @@ export function loginRoutes({ db, origin, setupCodeHash }: AppConfig) {
     }
 
     const session = newSession()
-    await db.batch([
+    // The passkey may have been deleted since it was read, so the write checks again.
+    const [, started] = await db.batch([
       db
         .update(passkeys)
         .set({ counter: result.authenticationInfo.newCounter, lastUsedAt: new Date() })
         .where(eq(passkeys.id, response.id)),
-      db.insert(sessions).values(session.row),
+      db
+        .insert(sessions)
+        .select(
+          db
+            .select(asColumns(sessions, session.row))
+            .from(passkeys)
+            .where(eq(passkeys.id, response.id)),
+        )
+        .returning(),
     ])
+    if (started.length === 0) {
+      logEvent('login_failed')
+      throw new Refusal('unauthorized')
+    }
     await deleteExpiredSessions(db)
     session.send(c)
     logEvent('login')
@@ -216,8 +239,15 @@ export function loginRoutes({ db, origin, setupCodeHash }: AppConfig) {
     const body = await readBody(c, routes.addPasskey.body)
     const passkey = await readNewPasskey(body.passkey, 'add')
     if (!passkey) throw new Refusal('invalid')
-    const added = await db.insert(passkeys).values(passkey).onConflictDoNothing().returning()
-    if (added.length === 0) throw new Refusal('conflict')
+    // The session may have ended since the request began, so the write checks again.
+    const added = await db
+      .insert(passkeys)
+      .select(db.select(asColumns(passkeys, passkey)).from(sessions).where(isCurrentSession(c)))
+      .onConflictDoNothing()
+      .returning()
+    if (added.length === 0) {
+      throw new Refusal((await hasSession(c, db)) ? 'conflict' : 'unauthorized')
+    }
     logEvent('passkey_added')
     return c.json(describePasskey(passkey) satisfies RouteResponse<'addPasskey'>)
   })
