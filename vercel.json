@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
   "buildCommand": "pnpm db:migrate && pnpm build",
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api" },
