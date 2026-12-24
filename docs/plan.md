@@ -68,7 +68,7 @@ HeroUI would be the better pick if a native iOS app were certain. Even then the 
 
 ## Data and forecast rules
 
-Four tables hold your finances and exchange rates. Four more serve the login: passkeys, sessions, login challenges and rate limits. The last two are tables because server functions on Vercel do not reliably share memory.
+Four tables hold your finances and exchange rates. Five more serve the login: passkeys, sessions, used setup codes, login challenges and rate limits. The last two are tables because server functions on Vercel do not reliably share memory.
 
 The exact fields are in `src/shared/model.ts`, the routes in `src/shared/api.ts`, and the input and output of the forecast in `src/shared/forecast.ts`.
 
@@ -142,7 +142,7 @@ The code is public, while your data stays only in your database.
 
 - **One user.** The first passkey needs a one-time setup code that only you have. After that, registration is closed.
 - **Long sessions.** You stay logged in for 90 days, renewed each time you use the app. You can end all sessions from the settings.
-- **Lost device.** Register a second passkey as a backup. If both are lost, you set a new setup code from your Vercel account.
+- **Lost device.** Register a second passkey as a backup. If both are lost, you set a new setup code from your Vercel account. Each code works once, and using it replaces all old passkeys and sessions.
 - **Fixed address.** Passkeys belong to one web address, so your own domain is connected before you register.
 - **No secrets in the repository.** Keys and your domain live in environment variables. Git hooks check every commit and push for secrets, private words, data files and a personal email address. The same secret scan runs on GitHub, because local hooks can be skipped.
 - **Recruiter demo.** It runs entirely in the browser on invented data and never contacts your database.
