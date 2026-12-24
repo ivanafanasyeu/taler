@@ -89,6 +89,23 @@ test('every response gets the security headers', () => {
   })
 })
 
+const mantineClasses = (text: string) => new Set(text.match(/\bm_[0-9a-f]+\b/g))
+
+test('the web app has the styles of every Mantine component it uses', async () => {
+  const result = await build({ root, logLevel: 'silent', build: { write: false } })
+  const { output } = result as Rolldown.RolldownOutput
+  const code = output.map((file) => (file.type === 'chunk' ? file.code : '')).join()
+  const styles = output
+    .map((file) => (file.type === 'asset' && file.fileName.endsWith('.css') ? file.source : ''))
+    .join()
+
+  const known = mantineClasses(read('node_modules/@mantine/core/styles.css'))
+  const included = mantineClasses(styles)
+  const used = [...mantineClasses(code)].filter((name) => known.has(name))
+  expect(used).not.toEqual([])
+  expect(used.filter((name) => !included.has(name))).toEqual([])
+})
+
 test('the live web app holds no server code, no database token and no demo', async () => {
   vi.stubEnv('DATABASE_URL', 'libsql://invented-database.example')
   vi.stubEnv('DATABASE_AUTH_TOKEN', 'invented-database-token')
