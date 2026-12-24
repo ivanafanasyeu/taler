@@ -1,0 +1,28 @@
+# Secrets and personal data
+.env
+.env.*
+!.env.example
+.private-words
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+*.pem
+*.key
+*.p12
+*.pfx
+taler-export*
+
+# Tools and output
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.vercel/
+.claude/worktrees/
+.claude/settings.local.json
+.DS_Store
+*.log

@@ -1,0 +1,13 @@
+{
+  "name": "taler",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Forecasts your savings from planned transactions",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "leak-check": "scripts/leak-check.sh all",
+    "test:hooks": "scripts/leak-check.test.sh"
+  }
+}
