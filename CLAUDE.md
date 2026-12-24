@@ -12,6 +12,7 @@ A private, single-user app that forecasts savings from planned transactions. The
 - Money is whole cents in the item's own currency. No floating point arithmetic on amounts except when converting with an exchange rate, then round once.
 - The forecast is pure code: no network, no database, and today's date is passed in.
 - No code comments, except for a rule that the code, names and types cannot show.
+- In `src/web`, `pages` use `components`, which use `hooks` and `helpers` (no React). Everything that talks to a server or stands in for one is in `api`.
 - Shared types and the API contract change in their own pull request, before the work that depends on them.
 
 ## Working in parallel
