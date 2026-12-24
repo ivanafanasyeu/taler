@@ -86,7 +86,7 @@ A planned item with only a “to” account is income, with only a “from” ac
 3. When reality differs from the plan, you enter a new balance and the forecast continues from there.
 4. Items repeat weekly, monthly or yearly, at any interval. A monthly item on the 31st falls on the last day of shorter months.
 5. Amounts are stored as whole cents in their own currency, and converted only for display or when an item and its account use different currencies.
-6. The “what if” line is the same calculation with some items switched off or added.
+6. Each planned item has an on/off switch in its table row, and the forecast uses only the items that are on. While any item is off, the chart shows a second, lighter line with everything switched on. The chart changes at once and the switch is saved in the background, with no save button. If saving fails, the switch goes back and the app says so.
 7. A new account starts with the balance you enter, or 0. Its only balance can't be deleted. Without any accounts, the total is 0. An account has at most one balance per day.
 8. An account's currency can't be changed. An account can be deleted once no planned item uses it.
 9. An amount converted with an exchange rate is shown with “~” in front, such as ~1,250 EUR. This includes the total when any account is not in EUR.

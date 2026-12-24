@@ -28,7 +28,7 @@ export interface ForecastResult {
  * - An item in another currency than its account is converted with `rates` and rounded once,
  *   separately for each account it touches and each time it happens.
  *
- * For the "what if" line, call it again with items switched, added or removed.
+ * For the second line on the chart, call it again with every item enabled.
  */
 export type Forecast = (input: ForecastInput) => ForecastResult
 
