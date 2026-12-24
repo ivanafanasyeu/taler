@@ -74,7 +74,7 @@ The exact fields are in `src/shared/model.ts`, the routes in `src/shared/api.ts`
 
 | Table | Main fields |
 | --- | --- |
-| accounts | name, currency, archived |
+| accounts | name, currency |
 | balances | account, date, amount |
 | planned\_items | name, amount, currency, from account, to account, date, repeat rule, end date, enabled |
 | rates | currency, how much one euro buys, date |
@@ -87,9 +87,9 @@ A planned item with only a “to” account is income, with only a “from” ac
 4. Items repeat weekly, monthly or yearly, at any interval. A monthly item on the 31st falls on the last day of shorter months.
 5. Amounts are stored as whole cents in their own currency, and converted only for display or when an item and its account use different currencies.
 6. The “what if” line is the same calculation with some items switched off or added.
-7. An account is created together with its first balance, and its only balance can't be deleted. An account has at most one balance per day.
-8. Archived accounts, and planned items that use them, are left out of the forecast.
-9. An account's currency can't be changed. An account that a planned item uses can be archived, but not deleted.
+7. A new account starts with the balance you enter, or 0. Its only balance can't be deleted. Without any accounts, the total is 0. An account has at most one balance per day.
+8. An account's currency can't be changed. An account can be deleted once no planned item uses it.
+9. An amount converted with an exchange rate is shown with “~” in front, such as ~1,250 EUR. This includes the total when any account is not in EUR.
 
 For example, with 10,000 today, 500 saved each month and a 3,000 vacation in month 6, the balance after 12 months is 13,000. With the vacation switched off it is 16,000. The chart shows both lines.
 

@@ -12,9 +12,9 @@ export interface ForecastInput extends Finances {
 export interface ForecastResult {
   /** Every day from `today` to `until`. */
   days: IsoDate[]
-  /** Accounts that are not archived, in input order, each in its own currency. */
+  /** Every account, in input order, each in its own currency. */
   accounts: { accountId: Id; amounts: Cents[] }[]
-  /** All those accounts together in EUR, rounded once after adding. */
+  /** All accounts together in EUR, rounded once after adding. 0 every day without accounts. */
   total: Cents[]
 }
 
@@ -22,7 +22,7 @@ export interface ForecastResult {
  * - An account starts from its latest balance dated `today` or earlier. If it has none, it starts
  *   from its earliest later balance, and is 0 before that day.
  * - Items dated after that balance are applied, including those before `today`.
- * - Items with `enabled: false`, or that use an archived account, are ignored.
+ * - Items with `enabled: false` are ignored.
  * - A monthly item on the 31st falls on the last day of shorter months and returns to the 31st.
  *   A yearly item on 29 February falls on the 28th in other years.
  * - An item in another currency than its account is converted with `rates` and rounded once,

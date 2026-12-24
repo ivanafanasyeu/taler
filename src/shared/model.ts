@@ -28,7 +28,6 @@ export const accountSchema = z.strictObject({
   id: idSchema,
   name: nameSchema,
   currency: currencySchema,
-  archived: z.boolean(),
 })
 export type Account = z.infer<typeof accountSchema>
 
@@ -101,7 +100,7 @@ export type Rate = z.infer<typeof rateSchema>
 
 /** Everything the app needs to draw its screens. */
 export const financesSchema = z.strictObject({
-  /** Includes archived accounts. Every account has at least one balance. */
+  /** Every account has at least one balance. */
   accounts: z.array(accountSchema),
   balances: z.array(balanceSchema),
   plannedItems: z.array(plannedItemSchema),

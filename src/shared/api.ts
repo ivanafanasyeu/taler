@@ -33,7 +33,7 @@ const passkeySchema = z.strictObject({
 })
 
 const accountInputSchema = accountSchema.pick({ name: true, currency: true }).extend({
-  /** An account always starts with a balance, so the forecast always has a starting point. */
+  /** The starting balance. The form suggests 0 today. */
   balance: balanceSchema.omit({ accountId: true }),
 })
 
@@ -155,7 +155,7 @@ export const routes = {
     method: 'PUT',
     path: '/api/accounts/:id',
     access: 'session',
-    body: accountSchema.pick({ name: true, archived: true }),
+    body: accountSchema.pick({ name: true }),
     response: accountSchema,
   },
   /** Deletes its balances too. Refused with 409 while a planned item uses the account. */
